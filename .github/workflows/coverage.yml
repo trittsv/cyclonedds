@@ -1,0 +1,109 @@
+#
+# Copyright(c) 2026 Sven Trittler
+#
+# This program and the accompanying materials are made available under the
+# terms of the Eclipse Public License v. 2.0 which is available at
+# http://www.eclipse.org/legal/epl-2.0, or the Eclipse Distribution License
+# v. 1.0 which is available at
+# http://www.eclipse.org/org/documents/edl-v10.php.
+#
+# SPDX-License-Identifier: EPL-2.0 OR BSD-3-Clause
+#
+name: Code coverage
+
+on:
+  push:
+    branches: ['master']
+  pull_request:
+    branches: ['master']
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  coverage:
+    name: Generate and upload coverage reports
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      BUILD_TYPE: Debug
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6.0.2
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Install coverage tools
+        run: python -m pip install --upgrade gcovr
+
+      # Same feature set as the coverage builds on Azure, without the
+      # sanitizers and Iceoryx, which add run time but no covered sources.
+      - name: Configure
+        run: >-
+          cmake -S . -B build
+          -DCMAKE_BUILD_TYPE=${BUILD_TYPE}
+          -DCMAKE_C_COMPILER=gcc
+          -DCMAKE_CXX_COMPILER=g++
+          -DBUILD_SHARED_LIBS=ON
+          -DENABLE_COVERAGE=ON
+          -DENABLE_SSL=ON
+          -DENABLE_SECURITY=ON
+          -DENABLE_LIFESPAN=ON
+          -DENABLE_DEADLINE_MISSED=ON
+          -DENABLE_TYPELIB=ON
+          -DENABLE_TYPE_DISCOVERY=ON
+          -DENABLE_TOPIC_DISCOVERY=ON
+          -DBUILD_DDSPERF=ON
+          -DBUILD_TESTING=ON
+          -DBUILD_IDLC_XTESTS=ON
+          -DBUILD_EXAMPLES=ON
+          -DWERROR=ON
+
+      - name: Build
+        run: cmake --build build --config ${BUILD_TYPE} --parallel
+
+      - name: Test
+        run: >-
+          ctest --test-dir build --repeat after-timeout:3 -j --output-on-failure
+          -E '^ddsrt_random_default_random$' -C ${BUILD_TYPE}
+
+      # Collected even when tests fail, so the report still shows what ran.
+      - name: Collect coverage
+        if: ${{ !cancelled() }}
+        run: |
+          cmake --build build --config ${BUILD_TYPE} --parallel --target gcov
+          gcovr --root "$PWD" \
+            --gcov-ignore-parse-errors=negative_hits.warn_once_per_file \
+            --exclude '.*/tests/.*' \
+            --cobertura-pretty --cobertura coverage.xml \
+            --print-summary \
+            build
+
+      - name: Store coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: coverage
+          path: coverage.xml
+          if-no-files-found: warn
+
+      # Codecov is only set up for the upstream repository; pull requests and
+      # forks still build and collect coverage but do not upload.
+      - name: Upload coverage to Codecov
+        if: ${{ !cancelled() && github.repository == 'eclipse-cyclonedds/cyclonedds' && github.event_name != 'pull_request' }}
+        uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
+        with:
+          use_oidc: true
+          files: coverage.xml
+          fail_ci_if_error: true
