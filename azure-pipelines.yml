@@ -39,7 +39,6 @@ jobs:
         sanitizer: undefined
         iceoryx: on
         cc: gcc
-        coverage: on
       'Ub 24.04 (Deb, x86_64, Iceoryx2)':
         image: ubuntu-24.04
         # No address sanitizer because of this in test run:
@@ -50,7 +49,6 @@ jobs:
         sanitizer: undefined
         iceoryx2: on
         cc: gcc
-        coverage: on
       'Ub 24.04 (Rel, x86_64)':
         image: ubuntu-24.04
         build_type: Release
@@ -93,7 +91,6 @@ jobs:
         image: macos-15
         sanitizer: address,undefined
         cc: clang
-        coverage: on
       'macOS 15 + Clang (Rel, x86_64)':
         image: macos-15
         build_type: Release
@@ -142,31 +139,6 @@ jobs:
 
   steps:
     - template: /.azure/templates/build-test.yml
-
-- job: coverage_and_test_report
-  displayName: Coverage and Tests Report
-  dependsOn: build_and_test
-  condition: succeededOrFailed()  # Always run, even when failed tests, because they should be reported in the dasboard of course!
-  pool:
-    vmImage: ubuntu-22.04
-  steps:
-  - bash: |
-      mkdir coverage
-  - task: DownloadPipelineArtifact@2
-    inputs:
-      path: coverage
-    displayName: Download Coverage
-  - task: UsePythonVersion@0
-  - bash: |
-      python -m pip install gcovr --user --upgrade
-      ls coverage
-      gcovr -a coverage/**/*.json --xml-pretty --output coverage.xml
-    displayName: Combine coverage reports
-  - task: PublishCodeCoverageResults@1
-    displayName: Publish Cobertura Coverage Report
-    inputs:
-      codeCoverageTool: Cobertura
-      summaryFileLocation: coverage.xml
 
 - job: python_binding
   displayName: Python Binding

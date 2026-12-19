@@ -22,19 +22,49 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+env:
+  BUILD_TYPE: Debug
+
 jobs:
-  coverage:
-    name: Generate and upload coverage reports
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    permissions:
-      contents: read
-      id-token: write
+  build_and_test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: 'Ub 24.04 (Deb, x86_64, Iceoryx)'
+            id: ubuntu-iceoryx
+            os: ubuntu-24.04
+            cc: gcc
+            # No address sanitizer because of this in test run:
+            #  Shadow memory range interleaves with an existing memory mapping.
+            #  ASan cannot proceed correctly. ABORTING.
+            sanitizer: undefined
+            iceoryx: 'on'
+          - name: 'Ub 24.04 (Deb, x86_64, Iceoryx2)'
+            id: ubuntu-iceoryx2
+            os: ubuntu-24.04
+            cc: gcc
+            sanitizer: undefined
+            iceoryx2: 'on'
+          - name: 'macOS 15 + Clang (Deb)'
+            id: macos-clang
+            os: macos-15
+            cc: clang
+            sanitizer: address,undefined
+            # macOS 15 Local Network Privacy blocks the runner's processes from
+            # multicasting on the LAN interface, which breaks discovery in the
+            # tests; loopback is exempt, so run them over lo0
+            cyclonedds_uri: '<General><Interfaces><NetworkInterface name="lo0" multicast="true"/></Interfaces></General>'
     defaults:
       run:
         shell: bash
     env:
-      BUILD_TYPE: Debug
+      CC: ${{ matrix.cc }}
+      # Run the tests with the expensive internal checks enabled
+      CYCLONEDDS_URI: ${{ matrix.cyclonedds_uri || '<CycloneDDS><Domain><Internal><EnableExpensiveChecks>rhc,whc</EnableExpensiveChecks><LivelinessMonitoring>true</LivelinessMonitoring></Internal><Tracing><Verbosity>config</Verbosity><OutputFile>stderr</OutputFile></Tracing></Domain></CycloneDDS>' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6.0.2
@@ -44,66 +74,168 @@ jobs:
         with:
           python-version: '3.13'
 
-      - name: Install coverage tools
+      - name: Install gcovr
         run: python -m pip install --upgrade gcovr
 
-      # Same feature set as the coverage builds on Azure, without the
-      # sanitizers and Iceoryx, which add run time but no covered sources.
+      - name: Set up Linux
+        if: runner.os == 'Linux'
+        run: |
+          # Asan in llvm 14 provided in ubuntu 22.04 is incompatible with
+          # high-entropy ASLR in much newer kernels that GitHub runners are
+          # using leading to random crashes: https://reviews.llvm.org/D148280
+          sudo sysctl vm.mmap_rnd_bits=28
+
+      - name: Set up macOS
+        if: runner.os == 'macOS'
+        run: |
+          set -e -x
+          sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate off
+
+      - name: Install Iceoryx
+        if: matrix.iceoryx == 'on'
+        run: |
+          set -e -x
+          sudo apt-get install -y libacl1-dev libncurses5-dev pkg-config
+          git clone --depth 1 --branch release_2.0 https://github.com/eclipse-iceoryx/iceoryx.git
+          cmake -S iceoryx/iceoryx_meta -B iceoryx/build \
+            -DCMAKE_BUILD_TYPE=${BUILD_TYPE} \
+            -DCMAKE_INSTALL_PREFIX="$PWD/iceoryx/build/install"
+          cmake --build iceoryx/build --parallel --config ${BUILD_TYPE} --target install
+
+      - name: Install Iceoryx2
+        if: matrix.iceoryx2 == 'on'
+        run: |
+          set -e -x
+          sudo apt-get install -y libacl1-dev libncurses5-dev pkg-config
+          git clone --depth 1 https://github.com/eclipse-iceoryx/iceoryx2.git
+          cd iceoryx2
+          cargo build --release --package iceoryx2-ffi-c
+          cmake -S . -B target/ffi/build \
+            -DCMAKE_INSTALL_PREFIX=target/ffi/install \
+            -DBUILD_CXX_BINDING=OFF \
+            -DRUST_BUILD_ARTIFACT_PATH="$PWD/target/release"
+          cmake --build target/ffi/build --parallel
+          cmake --install target/ffi/build
+
       - name: Configure
-        run: >-
-          cmake -S . -B build
-          -DCMAKE_BUILD_TYPE=${BUILD_TYPE}
-          -DCMAKE_C_COMPILER=gcc
-          -DCMAKE_CXX_COMPILER=g++
-          -DBUILD_SHARED_LIBS=ON
-          -DENABLE_COVERAGE=ON
-          -DENABLE_SSL=ON
-          -DENABLE_SECURITY=ON
-          -DENABLE_LIFESPAN=ON
-          -DENABLE_DEADLINE_MISSED=ON
-          -DENABLE_TYPELIB=ON
-          -DENABLE_TYPE_DISCOVERY=ON
-          -DENABLE_TOPIC_DISCOVERY=ON
-          -DBUILD_DDSPERF=ON
-          -DBUILD_TESTING=ON
-          -DBUILD_IDLC_XTESTS=ON
-          -DBUILD_EXAMPLES=ON
-          -DWERROR=ON
+        run: |
+          set -e -x
+          prefix_path="$PWD/iceoryx/build/install;$PWD/iceoryx2/target/ffi/install"
+          if [[ "$RUNNER_OS" == 'macOS' ]] ; then
+            prefix_path="${prefix_path};$(brew --prefix openssl)"
+          fi
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=${BUILD_TYPE} \
+            -DCMAKE_INSTALL_PREFIX=install \
+            -DCMAKE_PREFIX_PATH="${prefix_path}" \
+            -DBUILD_SHARED_LIBS=ON \
+            -DSANITIZER=${{ matrix.sanitizer }} \
+            -DENABLE_SSL=ON \
+            -DENABLE_SECURITY=ON \
+            -DENABLE_LIFESPAN=ON \
+            -DENABLE_DEADLINE_MISSED=ON \
+            -DENABLE_TYPELIB=ON \
+            -DENABLE_TYPE_DISCOVERY=ON \
+            -DENABLE_TOPIC_DISCOVERY=ON \
+            -DENABLE_COVERAGE=ON \
+            -DENABLE_ICEORYX=${{ matrix.iceoryx || 'off' }} \
+            -DENABLE_ICEORYX2=${{ matrix.iceoryx2 || 'off' }} \
+            -DBUILD_DDSPERF=ON \
+            -DBUILD_TESTING=ON \
+            -DBUILD_IDLC_XTESTS=ON \
+            -DBUILD_EXAMPLES=ON \
+            -DWERROR=ON
 
       - name: Build
-        run: cmake --build build --config ${BUILD_TYPE} --parallel
+        run: cmake --build build --parallel --config ${BUILD_TYPE} --target install
 
       - name: Test
+        env:
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
         run: >-
           ctest --test-dir build --repeat after-timeout:3 -j --output-on-failure
           -E '^ddsrt_random_default_random$' -C ${BUILD_TYPE}
 
       # Collected even when tests fail, so the report still shows what ran.
-      - name: Collect coverage
+      - name: Generate coverage
         if: ${{ !cancelled() }}
         run: |
-          cmake --build build --config ${BUILD_TYPE} --parallel --target gcov
-          gcovr --root "$PWD" \
-            --gcov-ignore-parse-errors=negative_hits.warn_once_per_file \
+          set -e -x
+          cmake --build build --parallel --config ${BUILD_TYPE} --target gcov
+          cd build
+          gcovr --gcov-ignore-parse-errors=negative_hits.warn_once_per_file \
             --exclude '.*/tests/.*' \
-            --cobertura-pretty --cobertura coverage.xml \
-            --print-summary \
-            build
+            --root "$GITHUB_WORKSPACE" \
+            --json "$GITHUB_WORKSPACE/coverage-${{ matrix.id }}.json"
 
-      - name: Store coverage report
+      - name: Store coverage
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v6
         with:
-          name: coverage
-          path: coverage.xml
-          if-no-files-found: warn
+          name: coverage-${{ matrix.id }}
+          path: coverage-${{ matrix.id }}.json
+          if-no-files-found: error
 
-      # Codecov is only set up for the upstream repository; pull requests and
-      # forks still build and collect coverage but do not upload.
+  report:
+    name: Coverage report
+    needs: build_and_test
+    # Also report when tests failed, the coverage of the runs is still valid.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6.0.2
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Install gcovr
+        run: python -m pip install --upgrade gcovr
+
+      - name: Download coverage
+        uses: actions/download-artifact@v7
+        with:
+          pattern: coverage-*
+          path: coverage
+          merge-multiple: true
+
+      - name: Combine coverage reports
+        run: |
+          set -e -x
+          ls coverage
+          gcovr --root "$PWD" --add-tracefile 'coverage/*.json' \
+            --cobertura-pretty --cobertura coverage.xml \
+            --print-summary | tee summary.txt
+          {
+            echo '### Code coverage'
+            echo '```'
+            cat summary.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Store coverage report
+        uses: actions/upload-artifact@v6
+        with:
+          name: coverage-report
+          path: coverage.xml
+
+      # Pushes and pull requests from branches of this repository authenticate
+      # with OIDC; pull requests from forks upload without a token. Forks of
+      # this repository do not upload.
       - name: Upload coverage to Codecov
-        if: ${{ !cancelled() && github.repository == 'eclipse-cyclonedds/cyclonedds' && github.event_name != 'pull_request' }}
+        if: github.repository == 'eclipse-cyclonedds/cyclonedds'
         uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
         with:
-          use_oidc: true
+          use_oidc: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
           files: coverage.xml
-          fail_ci_if_error: true
+          disable_search: true
+          fail_ci_if_error: ${{ github.event_name != 'pull_request' }}
