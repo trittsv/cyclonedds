@@ -204,6 +204,7 @@ struct parse_sysdef_state {
   struct dds_sysdef_system *sysdef;
   struct xml_element *current;
   uint32_t scope;
+  uint32_t skip_depth; /* > 0 while inside a library that is not in scope */
   bool has_err;
   int err_line;
   char err_msg[MAX_ERRMSG_SZ];
@@ -1119,6 +1120,9 @@ static int proc_attr (void *varg, UNUSED_ARG (uintptr_t eleminfo), const char *n
   struct parse_sysdef_state * const pstate = varg;
   bool attr_processed = false;
 
+  if (pstate->skip_depth > 0)
+    return SD_PARSE_RESULT_OK;
+
   if (ddsrt_strcasecmp(name, "xmlns") == 0 || ddsrt_strcasecmp(name, "xmlns:xsi") == 0 ||
       ddsrt_strcasecmp(name, "xsi:schemaLocation") == 0 || ddsrt_strcasecmp(name, "xsi:noNamespaceSchemaLocation") == 0)
     return 0;
@@ -1669,6 +1673,11 @@ static int proc_elem_close (void *varg, UNUSED_ARG (uintptr_t eleminfo), UNUSED_
 {
   struct parse_sysdef_state * const pstate = varg;
   int ret = SD_PARSE_RESULT_OK;
+  if (pstate->skip_depth > 0)
+  {
+    pstate->skip_depth--;
+    return SD_PARSE_RESULT_OK;
+  }
   if (pstate->current == NULL) {
     PARSER_ERROR (pstate, line, "Current element NULL in close element");
     return SD_PARSE_RESULT_ERR;
@@ -2260,6 +2269,9 @@ static int proc_elem_data (void *varg, UNUSED_ARG (uintptr_t eleminfo), const ch
     return SD_PARSE_RESULT_ERR;
   }
 
+  if (pstate->skip_depth > 0)
+    return SD_PARSE_RESULT_OK;
+
   if (!pstate->current) {
     PARSER_ERROR (pstate, line, "Current element NULL in processing element data");
     return SD_PARSE_RESULT_ERR;
@@ -2580,6 +2592,25 @@ static int proc_elem_data (void *varg, UNUSED_ARG (uintptr_t eleminfo), const ch
       return SD_PARSE_RESULT_SYNTAX_ERR; \
     } while (0)
 
+static bool is_library_out_of_scope (const struct parse_sysdef_state *pstate, const char *name)
+{
+  static const struct { const char *name; uint32_t scope; } libs[] = {
+    { "types", SYSDEF_SCOPE_TYPE_LIB },
+    { "qos_library", SYSDEF_SCOPE_QOS_LIB },
+    { "domain_library", SYSDEF_SCOPE_DOMAIN_LIB },
+    { "domain_participant_library", SYSDEF_SCOPE_PARTICIPANT_LIB },
+    { "application_library", SYSDEF_SCOPE_APPLICATION_LIB },
+    { "node_library", SYSDEF_SCOPE_NODE_LIB },
+    { "deployment_library", SYSDEF_SCOPE_DEPLOYMENT_LIB }
+  };
+  if (pstate->current == NULL || pstate->current->kind != ELEMENT_KIND_DDS)
+    return false;
+  for (size_t i = 0; i < sizeof (libs) / sizeof (libs[0]); i++)
+    if (ddsrt_strcasecmp (name, libs[i].name) == 0)
+      return (pstate->scope & libs[i].scope) == 0;
+  return false;
+}
+
 static int proc_elem_open (void *varg, UNUSED_ARG (uintptr_t parentinfo), UNUSED_ARG (uintptr_t *eleminfo), const char *name, int line)
 {
   if (varg == NULL)
@@ -2587,6 +2618,12 @@ static int proc_elem_open (void *varg, UNUSED_ARG (uintptr_t parentinfo), UNUSED
 
   struct parse_sysdef_state * const pstate = varg;
   int ret = SD_PARSE_RESULT_OK;
+
+  if (pstate->skip_depth > 0 || is_library_out_of_scope (pstate, name))
+  {
+    pstate->skip_depth++;
+    return SD_PARSE_RESULT_OK;
+  }
 
   if (ddsrt_strcasecmp (name, "dds") == 0)
   {

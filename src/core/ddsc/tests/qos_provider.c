@@ -1496,3 +1496,35 @@ CU_Test(ddsc_qos_provider, base64_short_input)
   CU_ASSERT_NEQ_FATAL (provider, NULL);
   dds_delete_qos_provider(provider);
 }
+
+CU_Test(ddsc_qos_provider, skip_other_libraries)
+{
+  const char *configuration =
+    "<dds>"
+    "<types><external_type_ref name=\"T\"/></types>"
+    "<domain_library name=\"D\"><domain name=\"d\" domain_id=\"0\"/></domain_library>"
+    "<qos_library name=\"L\"><qos_profile name=\"P\">"
+    "<datawriter_qos><transport_priority><value>3</value></transport_priority></datawriter_qos>"
+    "</qos_profile></qos_library>"
+    "<application_library name=\"A\"><application name=\"a\">"
+    "<domain_participant name=\"pp\" domain_ref=\"D::d\">"
+    "<publisher name=\"p\"><publisher_qos><partition><name><element>x</element></name></partition></publisher_qos></publisher>"
+    "</domain_participant></application></application_library>"
+    "<node_library name=\"N\"><node name=\"n\"><ipv4_address>127.0.0.1</ipv4_address></node></node_library>"
+    "<deployment_library name=\"E\"><deployment name=\"e\"><node node_ref=\"N::n\"/></deployment></deployment_library>"
+    "</dds>";
+  dds_qos_provider_t *provider = NULL;
+  dds_return_t ret = dds_create_qos_provider(configuration, &provider);
+  CU_ASSERT_EQ_FATAL (ret, DDS_RETCODE_OK);
+  const dds_qos_t *qos;
+  int32_t prio;
+  ret = dds_qos_provider_get_qos(provider, DDS_WRITER_QOS, "L::P", &qos);
+  CU_ASSERT_EQ_FATAL (ret, DDS_RETCODE_OK);
+  CU_ASSERT_FATAL (dds_qget_transport_priority(qos, &prio));
+  CU_ASSERT_EQ (prio, 3);
+  dds_delete_qos_provider(provider);
+
+  // elements that are not a library are still rejected
+  ret = dds_create_qos_provider("<dds><nonsense/></dds>", &provider);
+  CU_ASSERT_EQ (ret, DDS_RETCODE_ERROR);
+}
