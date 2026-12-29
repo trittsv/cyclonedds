@@ -48,6 +48,7 @@ prepend(srcs_ddsc "${CMAKE_CURRENT_LIST_DIR}/src/"
   dds_psmx.c
   dds_guid.c
   dds_err_check.c
+  dds_static_discovery.c
 )
 
 if(ENABLE_TYPELIB)
@@ -56,6 +57,7 @@ endif()
 if(ENABLE_QOS_PROVIDER)
   list(APPEND srcs_ddsc
     "${CMAKE_CURRENT_LIST_DIR}/src/dds_sysdef_parser.c"
+    "${CMAKE_CURRENT_LIST_DIR}/src/dds_sysdef_static.c"
     "${CMAKE_CURRENT_LIST_DIR}/src/dds_sysdef_validation.c"
     "${CMAKE_CURRENT_LIST_DIR}/src/dds_qos_provider.c")
 endif()
@@ -91,10 +93,12 @@ prepend(hdrs_private_ddsc "${CMAKE_CURRENT_LIST_DIR}/src/"
   dds__psmx.h
   dds__sysdef_model.h
   dds__guid.h
+  dds__static_discovery.h
 )
 if(ENABLE_QOS_PROVIDER)
   list(APPEND hdrs_private_ddsc
     "${CMAKE_CURRENT_LIST_DIR}/src/dds__sysdef_parser.h"
+    "${CMAKE_CURRENT_LIST_DIR}/src/dds__sysdef_static.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/dds__sysdef_validation.h"
     "${CMAKE_CURRENT_LIST_DIR}/src/dds__qos_provider.h")
 endif()

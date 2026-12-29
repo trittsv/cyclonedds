@@ -23,6 +23,7 @@
 #include "dds/ddsc/dds_internal_api.h"
 #include "dds/version.h"
 #include "dds__init.h"
+#include "dds__static_discovery.h"
 #include "dds__domain.h"
 #include "dds__participant.h"
 #include "dds__builtin.h"
@@ -115,6 +116,9 @@ static dds_entity_t create_participant_flags_guid (const dds_domainid_t domain, 
   new_qos = dds_create_qos ();
   if (qos != NULL)
     ddsi_xqos_mergein_missing (new_qos, qos, DDS_PARTICIPANT_QOS_MASK);
+  const struct ddsi_static_participant *static_pp;
+  if ((ret = dds_static_participant_init (&dom->gv, new_qos, &static_pp)) != DDS_RETCODE_OK)
+    goto err_qos_validation;
   ddsi_xqos_mergein_missing (new_qos, &dom->gv.default_local_xqos_pp, ~(uint64_t)0);
   dds_apply_entity_naming(new_qos, NULL, &dom->gv);
 
@@ -158,6 +162,7 @@ static dds_entity_t create_participant_flags_guid (const dds_domainid_t domain, 
   pp->m_entity.m_iid = ddsi_get_entity_instanceid (&dom->gv, &ddsi_guid);
   pp->m_entity.m_domain = dom;
   pp->m_builtin_subscriber = 0;
+  pp->m_static = static_pp;
   ddsrt_avl_init (&participant_ktopics_treedef, &pp->m_ktopics);
 
   dds_entity_register_child (&dom->m_entity, &pp->m_entity);

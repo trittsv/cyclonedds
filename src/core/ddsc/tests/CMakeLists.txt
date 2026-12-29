@@ -179,6 +179,7 @@ endif()
 if(ENABLE_QOS_PROVIDER)
   list(APPEND ddsc_test_sources
     "qos_provider.c"
+    "static_discovery.c"
     "sysdef_parser.c")
 endif()
 

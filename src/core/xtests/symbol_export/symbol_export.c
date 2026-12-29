@@ -97,6 +97,9 @@
 #include "dds__writer.h"
 #include "dds__entity.h"
 #include "dds__sysdef_parser.h"
+#ifdef DDS_HAS_QOS_PROVIDER
+#include "dds__sysdef_static.h"
+#endif
 #include "ddsi__static_discovery.h"
 
 DDSRT_WARNING_DEPRECATED_OFF
@@ -1284,6 +1287,9 @@ int main (int argc, char **argv)
   dds_sysdef_init_data_types (ptr, ptr2);
   dds_sysdef_init_data_types_str (ptr, ptr2);
   dds_sysdef_fini_data_types (ptr);
+
+  // dds__sysdef_static.h
+  dds_sysdef_get_static_system (ptr, 0, ptr2);
 #endif
 
   // deprecated functions from v0.1

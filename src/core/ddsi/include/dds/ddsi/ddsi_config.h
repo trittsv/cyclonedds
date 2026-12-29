@@ -333,6 +333,7 @@ struct ddsi_config
   uint32_t domainId;
   struct ddsi_config_maybe_uint32 extDomainId; // domain id advertised in discovery
   char *domainTag;
+  char *system_definition; // for static discovery, empty if not used
   int participantIndex;
   int maxAutoParticipantIndex;
   char *spdpMulticastAddressString;

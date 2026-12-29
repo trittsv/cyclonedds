@@ -2146,6 +2146,20 @@ static struct cfgelem discovery_cfgelems[] = {
       "domains in a single process while making them appear as a single "
       "domain on the network. The value \"default\" disables the override.</p>"
     )),
+  STRING("SystemDefinition", NULL, 1, "",
+    MEMBER(system_definition),
+    FUNCTIONS(0, uf_string, ff_free, pf_string),
+    DESCRIPTION(
+      "<p>This element specifies the system definition file (for example "
+      "<i>file:///etc/system.xml</i>) that describes the readers and writers "
+      "of the applications in the system. A participant of which the entity "
+      "name is \"application library::application::participant\" is taken to "
+      "be the one in the file, and pairs of such participants do not exchange "
+      "endpoint discovery data. All nodes must use the same system "
+      "definition. Dynamic discovery is used for other participants and if "
+      "the definitions are different. If empty, all discovery is "
+      "dynamic.</p>"
+    )),
   STRING("DSGracePeriod", NULL, 1, "30 s",
     MEMBER(ds_grace_period),
     FUNCTIONS(0, uf_duration_inf, 0, pf_duration),

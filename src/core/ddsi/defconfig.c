@@ -38,6 +38,7 @@ void ddsi_config_init_default (struct ddsi_config *cfg)
   cfg->allow_recursive_types = INT32_C (1);
   cfg->domainTag = "";
   cfg->extDomainId.isdefault = 1;
+  cfg->system_definition = "";
   cfg->ds_grace_period = INT64_C (30000000000);
   cfg->participantIndex = INT32_C (-3);
   cfg->maxAutoParticipantIndex = INT32_C (99);
@@ -110,9 +111,9 @@ void ddsi_config_init_default (struct ddsi_config *cfg)
   cfg->ssl_min_version.minor = 3;
 #endif /* DDS_HAS_TCP_TLS */
 }
-/* generated from ddsi_config.h[a4ddbd10351819055243b76225db4045efaf6971] */
+/* generated from ddsi_config.h[2e1dbe7853c0f321f9f3a8083d164368ae3fec91] */
 /* generated from ddsi_config.c[a225dc7d8f3108dac476b4fa75d6c39983ccb172] */
-/* generated from ddsi__cfgelems.h[d3532591e404b69ad12716aed595795c7eb73bc6] */
+/* generated from ddsi__cfgelems.h[83c98e5e1ba2dfb00059028ed4df00f3aa4cd304] */
 /* generated from cfgunits.h[05f093223fce107d24dd157ebaafa351dc9df752] */
 /* generated from _confgen.h[6ce9b333d9f9482b592e5c3ee8363dcb8aa96978] */
 /* generated from _confgen.c[64834d654c5ef9c93402e5d584e4be72afd392f4] */

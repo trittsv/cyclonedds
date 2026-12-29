@@ -29,6 +29,7 @@
 #include "dds/ddsc/dds_rhc.h"
 #include "dds/ddsc/dds_internal_api.h"
 #include "dds__participant.h"
+#include "dds__static_discovery.h"
 #include "dds__subscriber.h"
 #include "dds__reader.h"
 #include "dds__listener.h"
@@ -560,6 +561,9 @@ static dds_entity_t dds_create_reader_int (dds_entity_t participant_or_subscribe
   bool own_rqos = true;
   if (qos)
     ddsi_xqos_mergein_missing (rqos, qos, DDS_READER_QOS_MASK);
+  const struct ddsi_static_endpoint *static_ep = NULL;
+  if (!pseudo_topic && (rc = dds_static_endpoint_init (&sub->m_entity, tp, rqos, &static_ep)) != DDS_RETCODE_OK)
+    goto err_static_endpoint;
   if (sub->m_entity.m_qos)
     ddsi_xqos_mergein_missing (rqos, sub->m_entity.m_qos, ~DDSI_QP_ENTITY_NAME);
   if (tp->m_ktopic->qos)
@@ -607,6 +611,12 @@ static dds_entity_t dds_create_reader_int (dds_entity_t participant_or_subscribe
   }
 #endif
 
+  if (static_ep && (rc = ddsi_claim_static_endpoint (pp, static_ep)) != DDS_RETCODE_OK)
+  {
+    ddsi_thread_state_asleep (ddsi_lookup_thread_state ());
+    goto err_static_endpoint;
+  }
+
   /* Create reader and associated read cache (if not provided by caller) */
   struct dds_reader * const rd = dds_alloc (sizeof (*rd));
   const dds_entity_t reader = dds_entity_init (&rd->m_entity, &sub->m_entity, DDS_KIND_READER, false, true, rqos, listener, DDS_READER_STATUS_MASK);
@@ -642,6 +652,8 @@ static dds_entity_t dds_create_reader_int (dds_entity_t participant_or_subscribe
 
   if ((rc = dds_endpoint_add_psmx_endpoint (&rd->m_endpoint, rqos, &tp->m_ktopic->psmx_topics, DDS_PSMX_ENDPOINT_TYPE_READER)) != DDS_RETCODE_OK)
   {
+    if (static_ep)
+      ddsi_unclaim_static_endpoint (pp, static_ep);
     ddsi_thread_state_asleep (ddsi_lookup_thread_state ());
     goto err_create_endpoint;
   }
@@ -658,10 +670,15 @@ static dds_entity_t dds_create_reader_int (dds_entity_t participant_or_subscribe
     rc = ddsi_generate_reader_guid (&rd->m_entity.m_guid, pp, rd->m_stype);
     if (rc != DDS_RETCODE_OK)
     {
+      if (static_ep)
+        ddsi_unclaim_static_endpoint (pp, static_ep);
       ddsi_thread_state_asleep (ddsi_lookup_thread_state ());
       goto err_rd_guid;
     }
   }
+
+  if (static_ep)
+    ddsi_bind_static_endpoint (pp, static_ep, rd->m_entity.m_guid.entityid);
 
   struct ddsi_psmx_locators_set *vl_set = dds_get_psmx_locators_set (rqos, &rd->m_entity.m_domain->psmx_instances);
 
@@ -709,6 +726,7 @@ err_bad_qos:
 err_not_allowed:
 #endif
 err_data_repr:
+err_static_endpoint:
 err_psmx:
   if (own_rqos)
     dds_delete_qos (rqos);

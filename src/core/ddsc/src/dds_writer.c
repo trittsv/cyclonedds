@@ -29,6 +29,7 @@
 #include "dds/cdr/dds_cdrstream.h"
 #include "dds/ddsc/dds_internal_api.h"
 #include "dds__writer.h"
+#include "dds__static_discovery.h"
 #include "dds__listener.h"
 #include "dds__init.h"
 #include "dds__publisher.h"
@@ -355,6 +356,9 @@ static dds_entity_t dds_create_writer_int (dds_entity_t participant_or_publisher
   bool own_wqos = true;
   if (qos)
     ddsi_xqos_mergein_missing (wqos, qos, DDS_WRITER_QOS_MASK);
+  const struct ddsi_static_endpoint *static_ep = NULL;
+  if ((rc = dds_static_endpoint_init (&pub->m_entity, tp, wqos, &static_ep)) != DDS_RETCODE_OK)
+    goto err_static_endpoint;
   if (pub->m_entity.m_qos)
     ddsi_xqos_mergein_missing (wqos, pub->m_entity.m_qos, ~DDSI_QP_ENTITY_NAME);
   if (tp->m_ktopic->qos)
@@ -393,6 +397,9 @@ static dds_entity_t dds_create_writer_int (dds_entity_t participant_or_publisher
     }
   }
 #endif
+
+  if (static_ep && (rc = ddsi_claim_static_endpoint (pp, static_ep)) != DDS_RETCODE_OK)
+    goto err_claim_static_endpoint;
 
   // configure async mode
   bool async_mode = (wqos->latency_budget.duration > 0);
@@ -436,6 +443,8 @@ static dds_entity_t dds_create_writer_int (dds_entity_t participant_or_publisher
     if (rc != DDS_RETCODE_OK)
       goto err_wr_guid;
   }
+  if (static_ep)
+    ddsi_bind_static_endpoint (pp, static_ep, wr->m_entity.m_guid.entityid);
   struct ddsi_psmx_locators_set *vl_set = dds_get_psmx_locators_set (wqos, &wr->m_entity.m_domain->psmx_instances);
   rc = ddsi_new_writer (&wr->m_wr, &wr->m_entity.m_guid, NULL, pp, tp->m_name, sertype, wqos, wr->m_whc, dds_writer_status_cb, wr, vl_set);
   if (rc != DDS_RETCODE_OK)
@@ -467,12 +476,16 @@ static dds_entity_t dds_create_writer_int (dds_entity_t participant_or_publisher
 
 err_wr_guid:
 err_pipe_open:
+  if (static_ep)
+    ddsi_unclaim_static_endpoint (pp, static_ep);
+err_claim_static_endpoint:
 #ifdef DDS_HAS_SECURITY
 err_not_allowed:
 #endif
   ddsi_thread_state_asleep (ddsi_lookup_thread_state ());
 err_bad_qos:
 err_data_repr:
+err_static_endpoint:
 err_psmx:
   if (own_wqos)
     dds_delete_qos(wqos);

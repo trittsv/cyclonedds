@@ -172,7 +172,7 @@ The default value is: `lax`
 
 
 ### //CycloneDDS/Domain/Discovery
-Children: [DSGracePeriod](#cycloneddsdomaindiscoverydsgraceperiod), [DefaultMulticastAddress](#cycloneddsdomaindiscoverydefaultmulticastaddress), [DiscoveredLocatorPruneDelay](#cycloneddsdomaindiscoverydiscoveredlocatorprunedelay), [EnableTopicDiscoveryEndpoints](#cycloneddsdomaindiscoveryenabletopicdiscoveryendpoints), [ExternalDomainId](#cycloneddsdomaindiscoveryexternaldomainid), [InitialLocatorPruneDelay](#cycloneddsdomaindiscoveryinitiallocatorprunedelay), [InterfaceFiltering](#cycloneddsdomaindiscoveryinterfacefiltering), [LeaseDuration](#cycloneddsdomaindiscoveryleaseduration), [MaxAutoParticipantIndex](#cycloneddsdomaindiscoverymaxautoparticipantindex), [ParticipantIndex](#cycloneddsdomaindiscoveryparticipantindex), [Peers](#cycloneddsdomaindiscoverypeers), [Ports](#cycloneddsdomaindiscoveryports), [SPDPInterval](#cycloneddsdomaindiscoveryspdpinterval), [SPDPMulticastAddress](#cycloneddsdomaindiscoveryspdpmulticastaddress), [Tag](#cycloneddsdomaindiscoverytag)
+Children: [DSGracePeriod](#cycloneddsdomaindiscoverydsgraceperiod), [DefaultMulticastAddress](#cycloneddsdomaindiscoverydefaultmulticastaddress), [DiscoveredLocatorPruneDelay](#cycloneddsdomaindiscoverydiscoveredlocatorprunedelay), [EnableTopicDiscoveryEndpoints](#cycloneddsdomaindiscoveryenabletopicdiscoveryendpoints), [ExternalDomainId](#cycloneddsdomaindiscoveryexternaldomainid), [InitialLocatorPruneDelay](#cycloneddsdomaindiscoveryinitiallocatorprunedelay), [InterfaceFiltering](#cycloneddsdomaindiscoveryinterfacefiltering), [LeaseDuration](#cycloneddsdomaindiscoveryleaseduration), [MaxAutoParticipantIndex](#cycloneddsdomaindiscoverymaxautoparticipantindex), [ParticipantIndex](#cycloneddsdomaindiscoveryparticipantindex), [Peers](#cycloneddsdomaindiscoverypeers), [Ports](#cycloneddsdomaindiscoveryports), [SPDPInterval](#cycloneddsdomaindiscoveryspdpinterval), [SPDPMulticastAddress](#cycloneddsdomaindiscoveryspdpmulticastaddress), [SystemDefinition](#cycloneddsdomaindiscoverysystemdefinition), [Tag](#cycloneddsdomaindiscoverytag)
 
 The Discovery element allows you to specify various parameters related to the discovery of peers.
 
@@ -399,6 +399,14 @@ Text
 This element specifies the multicast address used as the destination for the participant discovery packets. In IPv4 mode the default is the (standardised) 239.255.0.1, in IPv6 mode it becomes ff02::ffff:239.255.0.1, which is a non-standardised link-local multicast address.
 
 The default value is: `239.255.0.1`
+
+
+#### //CycloneDDS/Domain/Discovery/SystemDefinition
+Text
+
+This element specifies the system definition file (for example file:///etc/system.xml) that describes the readers and writers of the applications in the system. A participant of which the entity name is "application library::application::participant" is taken to be the one in the file, and pairs of such participants do not exchange endpoint discovery data. All nodes must use the same system definition. Dynamic discovery is used for other participants and if the definitions are different. If empty, all discovery is dynamic.
+
+The default value is: `<empty>`
 
 
 #### //CycloneDDS/Domain/Discovery/Tag
@@ -2166,9 +2174,9 @@ While none prevents any message from being written to a DDSI2 log file.
 The categorisation of tracing output is incomplete and hence most of the verbosity levels and categories are not of much use in the current release. This is an ongoing process and here we describe the target situation rather than the current situation. Currently, the most useful verbosity levels are config, fine and finest.
 
 The default value is: `none`
-<!--- generated from ddsi_config.h[a4ddbd10351819055243b76225db4045efaf6971] -->
+<!--- generated from ddsi_config.h[2e1dbe7853c0f321f9f3a8083d164368ae3fec91] -->
 <!--- generated from ddsi_config.c[a225dc7d8f3108dac476b4fa75d6c39983ccb172] -->
-<!--- generated from ddsi__cfgelems.h[d3532591e404b69ad12716aed595795c7eb73bc6] -->
+<!--- generated from ddsi__cfgelems.h[83c98e5e1ba2dfb00059028ed4df00f3aa4cd304] -->
 <!--- generated from cfgunits.h[05f093223fce107d24dd157ebaafa351dc9df752] -->
 <!--- generated from _confgen.h[6ce9b333d9f9482b592e5c3ee8363dcb8aa96978] -->
 <!--- generated from _confgen.c[64834d654c5ef9c93402e5d584e4be72afd392f4] -->

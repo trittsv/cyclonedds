@@ -390,6 +390,7 @@ typedef struct dds_participant {
   struct dds_entity m_entity;
   dds_entity_t m_builtin_subscriber;
   ddsrt_avl_tree_t m_ktopics; /* [m_entity.m_mutex] */
+  const struct ddsi_static_participant *m_static; /* null pointer if not in system definition; constant */
 } dds_participant;
 
 struct dds_psmx_endpoints_set {

@@ -25,6 +25,7 @@
 #include "dds/ddsi/ddsi_init.h"
 #include "dds/ddsc/dds_rhc.h"
 #include "dds__init.h"
+#include "dds__static_discovery.h"
 #include "dds__domain.h"
 #include "dds__listener.h"
 #include "dds__builtin.h"
@@ -151,6 +152,9 @@ static dds_entity_t dds_domain_init (dds_domain *domain, dds_domainid_t domain_i
     goto fail_ddsi_init;
   }
 
+  if ((ret = dds_static_discovery_init (domain)) != DDS_RETCODE_OK)
+    goto fail_static_discovery;
+
   domain->serpool = dds_serdatapool_new ();
 
   /* Start monitoring the liveliness of threads if this is the first
@@ -201,8 +205,9 @@ fail_threadmon_start:
     dds_global.threadmon = NULL;
   }
 fail_threadmon_new:
-  ddsi_fini (&domain->gv);
   dds_serdatapool_free (domain->serpool);
+fail_static_discovery:
+  ddsi_fini (&domain->gv);
 fail_ddsi_init:
 fail_psmx_init:
   dds_pubsub_message_exchange_fini(domain);

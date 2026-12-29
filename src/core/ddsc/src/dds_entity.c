@@ -14,6 +14,7 @@
 #include "dds/ddsrt/heap.h"
 #include "dds/ddsrt/log.h"
 #include "dds__entity.h"
+#include "dds__static_discovery.h"
 #include "dds__write.h"
 #include "dds__writer.h"
 #include "dds__reader.h"
@@ -759,6 +760,12 @@ static dds_return_t dds_set_qos_locked_raw (dds_entity *e, dds_qos_t **e_qos_ptr
     if (delta == 0)
     {
       /* new settings are identical to the old */
+      goto error_or_nochange;
+    }
+    else if (dds_static_qos_is_immutable (e))
+    {
+      /* peers use the settings in the system definition and would never learn of the change */
+      ret = DDS_RETCODE_IMMUTABLE_POLICY;
       goto error_or_nochange;
     }
     else if (delta & ~DDSI_QP_CHANGEABLE_MASK)
