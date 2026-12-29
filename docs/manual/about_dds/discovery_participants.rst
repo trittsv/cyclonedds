@@ -48,3 +48,6 @@ complete set.
     The discovery process creates a burst of traffic each time a participant is
     added to the system: **all** existing participants respond to the SPDP message, which all
     start exchanging SEDP data.
+
+If the readers and writers in the system are known in advance, the exchange of SEDP data
+can be avoided by using :ref:`static_discovery`.

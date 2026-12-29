@@ -23,6 +23,7 @@
    datawriters
    qos
    qos_provider
+   static_discovery
    listener
    waitset
    status

@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<dds>
+  <types>
+    <external_type_ref name="HelloWorldData::Msg"/>
+  </types>
+
+  <qos_library name="HelloWorldQos">
+    <qos_profile name="Reliable">
+      <datawriter_qos>
+        <reliability>
+          <kind>RELIABLE_RELIABILITY_QOS</kind>
+          <max_blocking_time>
+            <sec>1</sec>
+            <nanosec>0</nanosec>
+          </max_blocking_time>
+        </reliability>
+      </datawriter_qos>
+      <datareader_qos>
+        <reliability>
+          <kind>RELIABLE_RELIABILITY_QOS</kind>
+          <max_blocking_time>
+            <sec>1</sec>
+            <nanosec>0</nanosec>
+          </max_blocking_time>
+        </reliability>
+      </datareader_qos>
+    </qos_profile>
+  </qos_library>
+
+  <domain_library name="HelloWorldDomains">
+    <domain name="domain" domain_id="0">
+      <register_type name="Msg" type_ref="HelloWorldData::Msg"/>
+      <topic name="HelloWorldData_Msg" register_type_ref="Msg"/>
+    </domain>
+  </domain_library>
+
+  <application_library name="HelloWorldApps">
+    <application name="publisher">
+      <domain_participant name="participant" domain_ref="HelloWorldDomains::domain">
+        <publisher name="publisher">
+          <data_writer name="writer" topic_ref="HelloWorldData_Msg">
+            <datawriter_qos base_name="HelloWorldQos::Reliable"/>
+          </data_writer>
+        </publisher>
+      </domain_participant>
+    </application>
+    <application name="subscriber">
+      <domain_participant name="participant" domain_ref="HelloWorldDomains::domain">
+        <subscriber name="subscriber">
+          <data_reader name="reader" topic_ref="HelloWorldData_Msg">
+            <datareader_qos base_name="HelloWorldQos::Reliable"/>
+          </data_reader>
+        </subscriber>
+      </domain_participant>
+    </application>
+  </application_library>
+</dds>

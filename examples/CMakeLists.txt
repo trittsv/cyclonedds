@@ -43,6 +43,20 @@ install(
   DESTINATION "${CMAKE_INSTALL_EXAMPLESDIR}/throughput"
   COMPONENT dev)
 
+if (ENABLE_QOS_PROVIDER)
+  install(
+    FILES
+      staticdiscovery/HelloWorldData.idl
+      staticdiscovery/publisher.c
+      staticdiscovery/subscriber.c
+      staticdiscovery/system.xml
+      staticdiscovery/cyclonedds.xml
+      staticdiscovery/CMakeLists.txt
+      staticdiscovery/readme.rst
+    DESTINATION "${CMAKE_INSTALL_EXAMPLESDIR}/staticdiscovery"
+    COMPONENT dev)
+endif ()
+
 if (ENABLE_TYPELIB)
   install(
     FILES
@@ -77,6 +91,9 @@ endif ()
 add_subdirectory(helloworld)
 add_subdirectory(roundtrip)
 add_subdirectory(throughput)
+if (ENABLE_QOS_PROVIDER)
+  add_subdirectory(staticdiscovery)
+endif ()
 if (ENABLE_TOPIC_DISCOVERY)
   add_subdirectory(listtopics)
   if (ENABLE_TYPELIB)

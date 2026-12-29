@@ -13,6 +13,7 @@ Examples
     helloworld
     roundtrip
     throughput
+    staticdiscovery
     listtopics
     dynsub
 
@@ -27,6 +28,10 @@ Examples
 - :ref:`throughput_bm`
 
   The Throughput example measures data throughput when receiving samples from a publisher.
+
+- :ref:`staticdiscovery_bm`
+
+  The static discovery example is the HelloWorld example with the reader and writer described in a file.
 
 - :ref:`listtopics_bm`
 
