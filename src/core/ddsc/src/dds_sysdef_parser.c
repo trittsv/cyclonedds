@@ -3252,6 +3252,68 @@ dds_return_t dds_sysdef_init_sysdef_str (const char *xml, struct dds_sysdef_syst
   return dds_sysdef_init_sysdef_impl((char *)xml, sysdef, lib_scope, &sysdef_xmlp_new_string);
 }
 
+dds_return_t dds_sysdef_read (const char *path, struct dds_sysdef_system **sysdef, uint32_t lib_scope)
+{
+  dds_return_t ret = DDS_RETCODE_OK;
+  if (path == NULL)
+    return DDS_RETCODE_BAD_PARAMETER;
+  if (path[0] == '<')
+  {
+    ret = dds_sysdef_init_sysdef_str(path, sysdef, lib_scope);
+  } else {
+    FILE *fp;
+    const char *cursor = path;
+    const char uri_prefix[] = "file://";
+    if (!strncmp (cursor, uri_prefix, sizeof(uri_prefix)-1U))
+      cursor = path + (sizeof(uri_prefix)-1U);
+    DDSRT_WARNING_MSVC_OFF(4996)
+    if ((fp = fopen (cursor, "r")) == NULL)
+    {
+      SYSDEF_ERROR ("Error reading system definition: can't read from path '%s'\n", path);
+      ret = DDS_RETCODE_BAD_PARAMETER;
+    }
+    DDSRT_WARNING_MSVC_ON(4996)
+    if (ret == DDS_RETCODE_OK)
+    {
+      ret = dds_sysdef_init_sysdef (fp, sysdef, lib_scope);
+      (void) fclose (fp);
+    }
+  }
+
+  return ret;
+}
+
+bool dds_sysdef_merge_profile_qos (const struct dds_sysdef_qos *sysdef_qos, const struct dds_sysdef_qos_profile *sysdef_profile, dds_qos_t **qos)
+{
+  assert (*qos != NULL);
+  assert (sysdef_qos != NULL);
+  bool found = false;
+  if (sysdef_profile != NULL)
+  {
+    // lookup for qos with provided "qos_profile"
+    for (const struct dds_sysdef_qos *base_qos = sysdef_profile->qos; base_qos != NULL; base_qos = (const struct dds_sysdef_qos *) base_qos->xmlnode.next)
+    {
+      if (sysdef_qos->kind == base_qos->kind)
+      {
+        if ((sysdef_qos->name == NULL && base_qos->name == NULL)
+            || (sysdef_qos->name != NULL && base_qos->name != NULL && strcmp(sysdef_qos->name, base_qos->name) == 0))
+        {
+          dds_merge_qos (*qos, base_qos->qos);
+          (void) dds_sysdef_merge_profile_qos (base_qos, base_qos->base_profile, qos);
+          goto status_ok;
+        }
+      }
+    }
+    // no qos found for provided "name"&"kind", check with profile base
+    found = dds_sysdef_merge_profile_qos (sysdef_qos, sysdef_profile->base_profile, qos);
+  }
+
+  return found;
+
+status_ok:
+  return true;
+}
+
 void dds_sysdef_fini_sysdef (struct dds_sysdef_system *sysdef)
 {
   free_node (sysdef);

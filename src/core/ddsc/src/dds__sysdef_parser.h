@@ -67,6 +67,8 @@ extern "C" {
  * @componen sysdef_parser_api
  */
 struct dds_sysdef_system;
+struct dds_sysdef_qos;
+struct dds_sysdef_qos_profile;
 /**
  * @brief Sample structure of System definition for data types.
  * @ingroup sysdef_parser
@@ -107,6 +109,32 @@ DDS_EXPORT_INTERNAL_FUNCTION dds_return_t dds_sysdef_init_sysdef (FILE *fp, stru
 * @return a DDS return code
 */
 DDS_EXPORT_INTERNAL_FUNCTION dds_return_t dds_sysdef_init_sysdef_str (const char *xml, struct dds_sysdef_system **sysdef, uint32_t lib_scope);
+
+/**
+* @brief Initialize System definition from a file name, "file://" URI or `xml` string.
+* @ingroup dds_sysdef
+* @component dds_sysdef_api
+*
+* @param[in] path - Name/URI of the system definition file, or a system definition if it starts with '<'.
+* @param[in,out] sysdef - Pointer dds_sysdef_system structure.
+* @param[in] lib_scope - Library initialization mask.
+*
+* @return a DDS return code
+*/
+DDS_EXPORT_INTERNAL_FUNCTION dds_return_t dds_sysdef_read (const char *path, struct dds_sysdef_system **sysdef, uint32_t lib_scope);
+
+/**
+* @brief Add settings from a QoS profile and the ones it is based on that are not present in the QoS object.
+* @ingroup dds_sysdef
+* @component dds_sysdef_api
+*
+* @param[in] sysdef_qos - QoS definition, determines the kind and name of what to look for in the profiles.
+* @param[in] sysdef_profile - QoS profile to start at, may be a null pointer.
+* @param[in,out] qos - QoS object to add the settings to.
+*
+* @return whether a matching QoS definition was found in the profiles
+*/
+bool dds_sysdef_merge_profile_qos (const struct dds_sysdef_qos *sysdef_qos, const struct dds_sysdef_qos_profile *sysdef_profile, dds_qos_t **qos);
 
 /**
 * @brief Finalize System definition.

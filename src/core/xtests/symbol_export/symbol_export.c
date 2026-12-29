@@ -1265,6 +1265,7 @@ int main (int argc, char **argv)
   // dds__sysdef_parser.h
   dds_sysdef_init_sysdef (ptr, ptr2, 0);
   dds_sysdef_init_sysdef_str (ptr, ptr2, 0);
+  dds_sysdef_read (ptr, ptr2, 0);
   dds_sysdef_fini_sysdef (ptr);
   dds_sysdef_init_data_types (ptr, ptr2);
   dds_sysdef_init_data_types_str (ptr, ptr2);

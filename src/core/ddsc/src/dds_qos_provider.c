@@ -22,37 +22,6 @@
 #include "dds__qos_provider.h"
 #include "dds__qos.h"
 
-static dds_return_t read_sysdef (const char *path, struct dds_sysdef_system **sysdef)
-{
-  dds_return_t ret = DDS_RETCODE_OK;
-  if (path == NULL)
-    return DDS_RETCODE_BAD_PARAMETER;
-  if (path[0] == '<')
-  {
-    ret = dds_sysdef_init_sysdef_str(path, sysdef, SYSDEF_SCOPE_QOS_LIB_FULL);
-  } else {
-    FILE *fp;
-    const char *cursor = path;
-    const char uri_prefix[] = "file://";
-    if (!strncmp (cursor, uri_prefix, sizeof(uri_prefix)-1U))
-      cursor = path + (sizeof(uri_prefix)-1U);
-    DDSRT_WARNING_MSVC_OFF(4996)
-    if ((fp = fopen (cursor, "r")) == NULL)
-    {
-      SYSDEF_ERROR ("Error reading system definition: can't read from path '%s'\n", path);
-      ret = DDS_RETCODE_BAD_PARAMETER;
-    }
-    DDSRT_WARNING_MSVC_ON(4996)
-    if (ret == DDS_RETCODE_OK)
-    {
-      ret = dds_sysdef_init_sysdef (fp, sysdef, SYSDEF_SCOPE_QOS_LIB_FULL);
-      (void) fclose (fp);
-    }
-  }
-
-  return ret;
-}
-
 static uint32_t qos_item_hash_fn(const void *a)
 {
   dds_qos_item_t *item = (dds_qos_item_t *)a;
@@ -91,7 +60,7 @@ static dds_return_t read_validate_sysdef(const char *path, struct dds_sysdef_sys
 {
   dds_return_t ret = DDS_RETCODE_OK;
   struct dds_sysdef_system *def;
-  if ((ret = read_sysdef (path, &def)) != DDS_RETCODE_OK)
+  if ((ret = dds_sysdef_read (path, &def, SYSDEF_SCOPE_QOS_LIB_FULL)) != DDS_RETCODE_OK)
   {
     QOSPROV_ERROR("Failed during read sysdef: %s\n", path);
     goto err_read;
@@ -110,37 +79,6 @@ err_read:
   return ret;
 }
 #undef PROVIDER_ALLOWED_QOS_MASK
-
-static bool merge_qos_with_profile (const struct dds_sysdef_qos *sysdef_qos, const struct dds_sysdef_qos_profile *sysdef_profile, dds_qos_t **qos)
-{
-  assert (*qos != NULL);
-  assert (sysdef_qos != NULL);
-  bool found = false;
-  if (sysdef_profile != NULL)
-  {
-    // lookup for qos with provided "qos_profile"
-    for (const struct dds_sysdef_qos *base_qos = sysdef_profile->qos; base_qos != NULL; base_qos = (const struct dds_sysdef_qos *) base_qos->xmlnode.next)
-    {
-      if (sysdef_qos->kind == base_qos->kind)
-      {
-        if ((sysdef_qos->name == NULL && base_qos->name == NULL)
-            || (sysdef_qos->name != NULL && base_qos->name != NULL && strcmp(sysdef_qos->name, base_qos->name) == 0))
-        {
-          dds_merge_qos (*qos, base_qos->qos);
-          (void) merge_qos_with_profile (base_qos, base_qos->base_profile, qos);
-          goto status_ok;
-        }
-      }
-    }
-    // no qos found for provided "name"&"kind", check with profile base
-    found = merge_qos_with_profile (sysdef_qos, sysdef_profile->base_profile, qos);
-  }
-
-  return found;
-
-status_ok:
-  return true;
-}
 
 static dds_return_t init_qos_provider (const struct dds_sysdef_system *sysdef, const char *path, dds_qos_provider_t **provider, char *lib_scope, char *prof_scope, char *ent_scope)
 {
@@ -209,7 +147,7 @@ static dds_return_t init_qos_provider (const struct dds_sysdef_system *sysdef, c
           item->fini = qos_item_fini;
           item->qos = dds_create_qos();
           dds_merge_qos (item->qos, qos->qos);
-          if (qos->base_profile != NULL && !merge_qos_with_profile (qos, qos->base_profile, &item->qos))
+          if (qos->base_profile != NULL && !dds_sysdef_merge_profile_qos (qos, qos->base_profile, &item->qos))
             QOSPROV_WARN("Entity QoS base profile does not contain any valid qos to refer (%s, %s QoS%s%s)\n", prefix, kind_str != NULL? kind_str : "unknown", (qos->name != NULL ? " " : ""), (qos->name != NULL ? qos->name : ""));
           if (qos->name != NULL)
             (void) ddsrt_asprintf(&item->full_name, "%s"PROVIDER_ITEM_SEP"%s", prefix, qos->name);
