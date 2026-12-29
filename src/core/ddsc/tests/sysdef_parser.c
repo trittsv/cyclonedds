@@ -440,4 +440,11 @@ CU_Test (ddsc_sysdef_parser, invalid_cases)
   assert_parse_result ("<dds><types><external_type_ref name=\"int\"/></types></dds>", DDS_RETCODE_ERROR);
   assert_parse_result ("<dds><node_library name=\"N\"><node name=\"NodeA\"><mac_address>01:02:03:04:05:zz</mac_address></node></node_library></dds>", DDS_RETCODE_ERROR);
   assert_parse_result ("<dds><domain_library name=\"D\"><domain name=\"DomainA\" domain_id=\"1\"><topic name=\"T\" register_type_ref=\"Missing\"/></domain></domain_library></dds>", DDS_RETCODE_ERROR);
+
+  // Inheriting from itself, attributes in either order
+  assert_parse_result ("<dds><domain_participant_library name=\"L\"><domain_participant name=\"P\" base_name=\"L::P\"/></domain_participant_library></dds>", DDS_RETCODE_ERROR);
+  assert_parse_result ("<dds><domain_participant_library name=\"L\"><domain_participant base_name=\"L::P\" name=\"P\"/></domain_participant_library></dds>", DDS_RETCODE_ERROR);
+  assert_parse_result ("<dds><qos_library name=\"Q\"><qos_profile name=\"P\" base_name=\"Q::P\"/></qos_library></dds>", DDS_RETCODE_ERROR);
+  assert_parse_result ("<dds><qos_library name=\"Q\"><qos_profile base_name=\"Q::P\" name=\"P\"/></qos_library></dds>", DDS_RETCODE_ERROR);
+  assert_parse_result ("<dds><qos_library name=\"Q\"><qos_profile name=\"P\"><topic_qos base_name=\"Q::P\"/></qos_profile></qos_library></dds>", DDS_RETCODE_ERROR);
 }

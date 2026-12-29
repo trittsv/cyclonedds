@@ -868,7 +868,7 @@ static int split_ref (const char *ref, char **lib, char **local_name)
 #define _RESOLVE_ENTITY(lib, entity_type, ent_var, ent_name, dst) \
     do { for (struct dds_sysdef_ ## entity_type *e = lib->ent_var; dst == NULL && e != NULL; e = (struct dds_sysdef_## entity_type *) e->xmlnode.next) \
     { \
-      if (strcmp (e->name, ent_name) == 0) { \
+      if (e->name != NULL && strcmp (e->name, ent_name) == 0) { \
         dst = e; \
       } \
     } } while (0)
@@ -895,6 +895,22 @@ RESOLVE_REF_FNDEF(domain, domain, domains)
 RESOLVE_REF_FNDEF(participant, participant, participants)
 RESOLVE_REF_FNDEF(node, node, nodes)
 RESOLVE_REF_FNDEF(application, application, applications)
+
+/* References can only refer to elements that precede it or in which it is contained, so
+   rejecting the latter for inheritance is sufficient for excluding all cycles */
+static int check_not_self_ref (const struct parse_sysdef_state *pstate, const struct xml_element *base)
+{
+  for (const struct xml_element *e = pstate->current; e != NULL; e = e->parent)
+    if (e == base)
+      return SD_PARSE_RESULT_INVALID_REF;
+  return SD_PARSE_RESULT_OK;
+}
+
+static int proc_attr_resolve_base_participant_ref (struct parse_sysdef_state * const pstate, const char *type_ref, struct dds_sysdef_participant **base)
+{
+  const int ret = proc_attr_resolve_participant_ref (pstate, type_ref, base);
+  return (ret == SD_PARSE_RESULT_OK) ? check_not_self_ref (pstate, &(*base)->xmlnode) : ret;
+}
 
 static int proc_attr_resolve_qos_profile_ref (struct parse_sysdef_state * const pstate, const char *type_ref, struct dds_sysdef_qos_profile **qos_profile)
 {
@@ -925,7 +941,7 @@ static int proc_attr_resolve_qos_profile_ref (struct parse_sysdef_state * const 
   ddsrt_free (lib_name);
   ddsrt_free (local_name);
 
-  return *qos_profile != NULL ? SD_PARSE_RESULT_OK : SD_PARSE_RESULT_INVALID_REF;
+  return *qos_profile != NULL ? check_not_self_ref (pstate, &(*qos_profile)->xmlnode) : SD_PARSE_RESULT_INVALID_REF;
 }
 
 enum resolve_endpoint_kind {
@@ -1170,7 +1186,7 @@ static int proc_attr (void *varg, UNUSED_ARG (uintptr_t eleminfo), const char *n
       case ELEMENT_KIND_PARTICIPANT:
         PROC_ATTR_NAME(dds_sysdef_participant);
         PROC_ATTR_FN(dds_sysdef_participant, "domain_ref", domain_ref, proc_attr_resolve_domain_ref);
-        PROC_ATTR_FN(dds_sysdef_participant, "base_name", base, proc_attr_resolve_participant_ref);
+        PROC_ATTR_FN(dds_sysdef_participant, "base_name", base, proc_attr_resolve_base_participant_ref);
         break;
       case ELEMENT_KIND_REGISTER_TYPE:
         PROC_ATTR_TYPE_NAME(dds_sysdef_register_type, "name", name);
