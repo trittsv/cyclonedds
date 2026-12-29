@@ -18,6 +18,7 @@
 #include "dds/ddsrt/string.h"
 #include "dds/ddsi/ddsi_domaingv.h"
 #include "ddsi__discovery_spdp.h"
+#include "ddsi__static_discovery.h"
 #include "ddsi__discovery_addrset.h"
 #include "ddsi__discovery_endpoint.h"
 #include "ddsi__serdata_plist.h"
@@ -178,6 +179,7 @@ void ddsi_get_participant_builtin_topic_data (const struct ddsi_participant *pp,
     dst->present |= PP_CYCLONE_REDUNDANT_NETWORKING;
     dst->cyclone_redundant_networking = true;
   }
+  ddsi_static_add_to_spdp (pp, dst);
 
 #ifdef DDS_HAS_SECURITY
   /* Add Security specific information. */
@@ -460,6 +462,8 @@ static enum participant_guid_is_known_result participant_guid_is_known (const st
       ddsi_update_proxy_participant_plist_locked (proxypp, seq, datap, timestamp);
     }
     ddsrt_mutex_unlock (&proxypp->e.lock);
+    if (interesting)
+      ddsi_static_update_proxy_endpoints (rst, proxypp, datap, timestamp);
     return interesting ? PGIKR_KNOWN_BUT_INTERESTING : PGIKR_KNOWN;
   }
   else
@@ -643,6 +647,8 @@ static enum handle_spdp_result handle_spdp_alive (const struct ddsi_receiver_sta
   }
   else
   {
+    ddsi_static_update_proxy_endpoints (rst, proxy_participant, datap, timestamp);
+
     /* Force transmission of SPDP messages - we're not very careful
        in avoiding the processing of SPDP packets addressed to others
        so filter here */

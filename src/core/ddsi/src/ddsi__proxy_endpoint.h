@@ -87,6 +87,20 @@ int ddsi_delete_proxy_writer (struct ddsi_domaingv *gv, const struct ddsi_guid *
  */
 int ddsi_delete_proxy_reader (struct ddsi_domaingv *gv, const struct ddsi_guid *guid, ddsrt_wctime_t timestamp, bool lease_expired);
 
+/**
+ * @brief Process the arrival of SEDP data for a proxy endpoint created from the system definition
+ * @component ddsi_proxy_endpoint
+ *
+ * Adds the type information and matches the proxy endpoint with the endpoints of local
+ * participants that are not statically defined. No-op if this has been done before and for
+ * proxy endpoints created from SEDP data.
+ *
+ * @param gpe           proxy reader or writer
+ * @param xqos          QoS in the SEDP message
+ * @param timestamp     timestamp of the SEDP message
+ */
+void ddsi_proxy_endpoint_sedp_received (struct ddsi_generic_proxy_endpoint *gpe, const struct dds_qos *xqos, ddsrt_wctime_t timestamp);
+
 /** @component ddsi_proxy_endpoint */
 void ddsi_update_proxy_reader (struct ddsi_proxy_reader *prd, ddsi_seqno_t seq, struct ddsi_addrset *as, const struct dds_qos *xqos, ddsrt_wctime_t timestamp);
 

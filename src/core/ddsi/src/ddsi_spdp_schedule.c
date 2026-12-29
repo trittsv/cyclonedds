@@ -126,10 +126,13 @@ union spdp_loc_union {
   struct spdp_loc_aging aging;
 };
 
+#define SPDP_MAX_REPEATS 3u
+
 struct spdp_pp {
   ddsrt_avl_node_t avlnode; // indexed on pp's GUID but needs a struct spdp_pp in lookup
   const struct ddsi_participant *pp;
   ddsrt_mtime_t tsched;
+  uint32_t nrepeats; // number of times to use a short interval, see ddsi_spdp_republish_repeatedly
 };
 
 struct spdp_admin {
@@ -472,6 +475,7 @@ dds_return_t ddsi_spdp_register_participant (struct spdp_admin *adm, const struc
   {
     const ddsrt_mtime_t tsched = ddsrt_mtime_add_duration (ddsrt_time_monotonic(), DDS_MSECS (100)); // FIXME: initial schedule ...
     ppn->pp = pp;
+    ppn->nrepeats = 0;
     ppn->tsched = tsched;
     ddsrt_avl_insert_ipath (&spdp_pp_td, &adm->pp, ppn, &ip);
     ddsrt_mutex_unlock (&adm->lock);
@@ -783,7 +787,18 @@ static ddsrt_mtime_t spdp_do_live_locators (struct spdp_admin *adm, struct ddsi_
   for (struct spdp_pp *ppn = ddsrt_avl_iter_first (&spdp_pp_td, &adm->pp, &pp_it); ppn; ppn = ddsrt_avl_iter_next (&pp_it))
   {
     if (t_cutoff.v >= ppn->tsched.v)
-      ppn->tsched = ddsrt_mtime_add_duration (tnow, spdp_intv (ppn->pp));
+    {
+      dds_duration_t intv = spdp_intv (ppn->pp);
+      if (ppn->nrepeats > 0)
+      {
+        // 200ms, 400ms, 800ms
+        const dds_duration_t repeat_intv = DDS_MSECS (200) << (SPDP_MAX_REPEATS - ppn->nrepeats);
+        ppn->nrepeats--;
+        if (repeat_intv < intv)
+          intv = repeat_intv;
+      }
+      ppn->tsched = ddsrt_mtime_add_duration (tnow, intv);
+    }
     if (ppn->tsched.v < t_sched.v)
       t_sched = ppn->tsched;
   }
@@ -805,6 +820,23 @@ static void ddsi_spdp_handle_live_locators_xevent_cb (struct ddsi_domaingv *gv, 
   (void) gv;
   const ddsrt_mtime_t t_sched = spdp_do_live_locators (arg->adm, xp, tnow);
   ddsi_resched_xevent_if_earlier (xev, t_sched);
+}
+
+void ddsi_spdp_republish_repeatedly (struct spdp_admin *adm, const struct ddsi_participant *pp)
+{
+  ddsrt_mutex_lock (&adm->lock);
+  const struct spdp_pp template = { .pp = pp };
+  struct spdp_pp *ppn;
+  if ((ppn = ddsrt_avl_lookup (&spdp_pp_td, &adm->pp, &template)) != NULL)
+  {
+    // The small delay is for combining the updates if a participant creates many endpoints
+    const ddsrt_mtime_t tsched = ddsrt_mtime_add_duration (ddsrt_time_monotonic (), DDS_MSECS (10));
+    if (tsched.v < ppn->tsched.v)
+      ppn->tsched = tsched;
+    ppn->nrepeats = SPDP_MAX_REPEATS;
+    ddsi_resched_xevent_if_earlier (adm->live_xev, ppn->tsched);
+  }
+  ddsrt_mutex_unlock (&adm->lock);
 }
 
 bool ddsi_spdp_force_republish (struct spdp_admin *adm, const struct ddsi_participant *pp, const struct ddsi_proxy_reader *prd)

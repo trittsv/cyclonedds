@@ -60,6 +60,7 @@
 #include "dds/ddsi/ddsi_typebuilder.h"
 #endif
 #include "dds/ddsi/ddsi_proxy_participant.h"
+#include "dds/ddsi/ddsi_static_discovery.h"
 #include "dds/ddsi/ddsi_proxy_endpoint.h"
 #include "dds/ddsi/ddsi_plist.h"
 #include "dds/ddsi/ddsi_xmsg.h"
@@ -96,6 +97,7 @@
 #include "dds__writer.h"
 #include "dds__entity.h"
 #include "dds__sysdef_parser.h"
+#include "ddsi__static_discovery.h"
 
 DDSRT_WARNING_DEPRECATED_OFF
 DDSRT_WARNING_GNUC_OFF (unused-result)
@@ -806,6 +808,18 @@ int main (int argc, char **argv)
 
   // ddsi/ddsi_proxy_participant.h
   ddsi_new_proxy_participant (ptr, ptr2, ptr3, 0, ptr5, ptr6, ptr7, 0, (ddsi_vendorid_t) { 0 }, ddsrt_time_wallclock(), 0);
+
+  // ddsi/ddsi_static_discovery.h
+  ddsi_static_system_free (ptr);
+  ddsi_set_static_system (ptr, ptr2);
+  ddsi_lookup_static_participant (ptr, ptr2);
+  ddsi_claim_static_endpoint (ptr, ptr2);
+  ddsi_unclaim_static_endpoint (ptr, ptr2);
+  ddsi_bind_static_endpoint (ptr, ptr2, (ddsi_entityid_t) { 0 });
+
+  // ddsi__static_discovery.h
+  ddsi_static_proxypp_state_new (ptr, ptr2, ptr3);
+  ddsi_static_proxypp_state_free (ptr);
 
   // ddsi/ddsi_plist.h
   ddsi_plist_init_empty (ptr);

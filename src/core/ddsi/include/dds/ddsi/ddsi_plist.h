@@ -101,6 +101,15 @@ typedef struct ddsi_adlink_participant_version_info
   char *internals;
 } ddsi_adlink_participant_version_info_t;
 
+typedef struct ddsi_static_discovery_info {
+  uint32_t digest[4]; /**< identifies the system definition */
+  uint32_t participant; /**< index of the participant in the system definition */
+  struct {
+    uint32_t n;
+    uint32_t *states;
+  } endpoints; /**< state of all endpoints of the participant in the system definition */
+} ddsi_static_discovery_info_t;
+
 typedef struct ddsi_plist {
   uint64_t present;
   uint64_t aliased;
@@ -149,6 +158,7 @@ typedef struct ddsi_plist {
   uint32_t cyclone_receive_buffer_size;
   unsigned char cyclone_requests_keyhash;
   unsigned char cyclone_redundant_networking;
+  ddsi_static_discovery_info_t cyclone_static_discovery;
 } ddsi_plist_t;
 
 /**

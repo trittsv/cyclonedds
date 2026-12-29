@@ -77,6 +77,7 @@ set(srcs_ddsi
   ddsi_receive.c
   ddsi_sockwaitset.c
   ddsi_spdp_schedule.c
+  ddsi_static_discovery.c
   ddsi_sysdeps.c
   ddsi_thread.c
   ddsi_transmit.c
@@ -95,6 +96,7 @@ set(hdrs_ddsi
   ddsi_portmapping.h
   ddsi_serdata.h
   ddsi_sertype.h
+  ddsi_static_discovery.h
   ddsi_statistics.h
   ddsi_iid.h
   ddsi_tkmap.h
@@ -206,6 +208,7 @@ set(hdrs_private_ddsi
   ddsi__receive.h
   ddsi__sockwaitset.h
   ddsi__spdp_schedule.h
+  ddsi__static_discovery.h
   ddsi__thread.h
   ddsi__transmit.h
   ddsi__whc.h

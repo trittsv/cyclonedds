@@ -115,6 +115,16 @@ dds_duration_t ddsi_participant_get_pmd_interval (struct ddsi_participant *pp);
  */
 dds_return_t ddsi_get_builtin_writer (const struct ddsi_participant *pp, unsigned entityid, struct ddsi_writer **bwr);
 
+/**
+ * @brief Update the SPDP message following a change to the static discovery state and publish it
+ * @component ddsi_participant
+ *
+ * No-op if the participant doesn't publish SPDP messages.
+ *
+ * @param[in] pp The participant
+ */
+void ddsi_update_participant_spdp (struct ddsi_participant *pp);
+
 #if defined (__cplusplus)
 }
 #endif

@@ -208,6 +208,10 @@ struct ddsi_domaingv {
   */
   struct spdp_admin *spdp_schedule;
 
+  /* Statically defined participants and their endpoints, null pointer if not in use;
+     constant from before the domain is started */
+  struct ddsi_static_system *static_system;
+
   /* Receive thread. (We can only has one for now, cos of the signal
      trigger socket.) Receive buffer pool is per receive thread,
      it is only a global variable because it needs to be freed way later

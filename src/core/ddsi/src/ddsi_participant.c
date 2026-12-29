@@ -38,6 +38,7 @@
 #include "ddsi__xqos.h"
 #include "ddsi__inverse_uint32_set.h"
 #include "ddsi__spdp_schedule.h"
+#include "ddsi__static_discovery.h"
 #include "dds__whc.h"
 
 int compare_ldur (const void *va, const void *vb);
@@ -713,6 +714,7 @@ void ddsi_unref_participant (struct ddsi_participant *pp, const struct ddsi_guid
     ddsi_entity_common_fini (&pp->e);
     ddsi_remove_deleted_participant_guid (gv->deleted_participants, &pp->e.guid);
     ddsi_inverse_uint32_set_fini (&pp->avail_entityids.x);
+    ddsi_static_pp_state_free (pp->static_state);
     ddsrt_free (pp);
   }
   else
@@ -850,6 +852,7 @@ dds_return_t ddsi_new_participant (ddsi_guid_t *ppguid, struct ddsi_domaingv *gv
     }
   }
 
+  pp->static_state = ddsi_static_pp_state_new (gv, &pp->plist->qos);
   pp->spdp_seqno = 0;
   pp->spdp_serdata = NULL;
 
@@ -898,6 +901,9 @@ dds_return_t ddsi_new_participant (ddsi_guid_t *ppguid, struct ddsi_domaingv *gv
     assert (pp->m_conn);
     ddsi_conn_locator (pp->m_conn, &pp->m_locator);
   }
+
+  if (!(flags & RTPS_PF_NO_BUILTIN_WRITERS) && (ret = ddsi_static_check_spdp_size (pp)) != DDS_RETCODE_OK)
+    goto not_allowed;
 
   ddsrt_fibheap_init (&ddsi_lease_fhdef_pp, &pp->leaseheap_man);
   ddsrt_atomic_stvoidp (&pp->minl_man, NULL);
@@ -972,6 +978,7 @@ not_allowed:
   ddsi_plist_fini (pp->plist);
   ddsrt_free (pp->plist);
   ddsi_inverse_uint32_set_fini (&pp->avail_entityids.x);
+  ddsi_static_pp_state_free (pp->static_state);
   ddsrt_mutex_destroy (&pp->refc_lock);
   ddsi_entity_common_fini (&pp->e);
   ddsrt_free (pp);
@@ -1002,6 +1009,14 @@ void ddsi_update_participant_plist (struct ddsi_participant *pp, const ddsi_plis
     update_participant_spdp_sample_locked (pp, true);
   ddsrt_mutex_unlock (&pp->e.lock);
   ddsi_spdp_force_republish (pp->e.gv->spdp_schedule, pp, NULL);
+}
+
+void ddsi_update_participant_spdp (struct ddsi_participant *pp)
+{
+  if (!(pp->bes & DDSI_DISC_BUILTIN_ENDPOINT_PARTICIPANT_ANNOUNCER))
+    return;
+  update_participant_spdp_sample (pp, true);
+  ddsi_spdp_republish_repeatedly (pp->e.gv->spdp_schedule, pp);
 }
 
 static void gc_delete_participant (struct ddsi_gcreq *gcreq)

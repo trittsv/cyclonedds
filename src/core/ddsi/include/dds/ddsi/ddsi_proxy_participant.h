@@ -49,6 +49,7 @@ struct ddsi_proxy_participant
 #endif
   ddsi_seqno_t seq; /* sequence number of most recent SPDP message */
   uint32_t receive_buffer_size; /* assumed size of receive buffer, used to limit bursts involving this proxypp */
+  struct ddsi_static_proxypp_state *static_state; /* null pointer if endpoints are discovered using SEDP, constant */
   unsigned lease_expired: 1;
   unsigned deleting: 1;
   unsigned redundant_networking: 1; /* 1 iff requests receiving data on all advertised interfaces */

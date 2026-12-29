@@ -16,6 +16,7 @@
 #include "dds/ddsi/ddsi_proxy_participant.h"
 #include "dds/ddsi/ddsi_qosmatch.h"
 #include "ddsi__entity.h"
+#include "ddsi__static_discovery.h"
 #include "ddsi__participant.h"
 #include "ddsi__security_omg.h"
 #include "ddsi__entity_index.h"
@@ -279,8 +280,12 @@ static void connect_writer_with_proxy_reader (struct ddsi_writer *wr, struct dds
     return;
   if (wr->e.onlylocal)
     return;
+  if (isb0 && ddsi_static_suppress_sedp (wr->c.pp, prd->c.proxypp, wr->e.guid.entityid))
+    return;
+  if (!isb0 && ddsi_static_await_sedp (wr->c.pp, &prd->c))
+    return;
 #ifdef DDS_HAS_TYPELIB
-  if (!isb0 && !topickind_qos_match_p_lock (gv, &prd->e, prd->c.xqos, &wr->e, wr->xqos, &reason, prd->c.type_pair, wr->c.type_pair))
+  if (!isb0 && !topickind_qos_match_p_lock (gv, &prd->e, prd->c.xqos, &wr->e, wr->xqos, &reason, ddsi_static_ignore_type (wr->c.pp, prd->c.proxypp) ? NULL : prd->c.type_pair, wr->c.type_pair))
 #else
   if (!isb0 && !topickind_qos_match_p_lock (gv, &prd->e, prd->c.xqos, &wr->e, wr->xqos, &reason))
 #endif
@@ -321,8 +326,12 @@ static void connect_proxy_writer_with_reader (struct ddsi_proxy_writer *pwr, str
     return;
   if (rd->e.onlylocal)
     return;
+  if (isb0 && ddsi_static_suppress_sedp (rd->c.pp, pwr->c.proxypp, rd->e.guid.entityid))
+    return;
+  if (!isb0 && ddsi_static_await_sedp (rd->c.pp, &pwr->c))
+    return;
 #ifdef DDS_HAS_TYPELIB
-  if (!isb0 && !topickind_qos_match_p_lock (rd->e.gv, &rd->e, rd->xqos, &pwr->e, pwr->c.xqos, &reason, rd->c.type_pair, pwr->c.type_pair))
+  if (!isb0 && !topickind_qos_match_p_lock (rd->e.gv, &rd->e, rd->xqos, &pwr->e, pwr->c.xqos, &reason, rd->c.type_pair, ddsi_static_ignore_type (rd->c.pp, pwr->c.proxypp) ? NULL : pwr->c.type_pair))
 #else
   if (!isb0 && !topickind_qos_match_p_lock (rd->e.gv, &rd->e, rd->xqos, &pwr->e, pwr->c.xqos, &reason))
 #endif

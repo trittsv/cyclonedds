@@ -64,6 +64,7 @@ struct ddsi_participant
   ddsrt_fibheap_t ldur_auto_wr; /* Heap that contains lease duration for writers with automatic liveliness in this participant */
   ddsrt_atomic_voidp_t minl_man; /* clone of min(leaseheap_man) */
   ddsrt_fibheap_t leaseheap_man; /* keeps leases for this participant's writers (with liveliness manual-by-participant) */
+  struct ddsi_static_pp_state *static_state; /* null pointer if not statically defined, constant, contents [e.lock] */
 #ifdef DDS_HAS_SECURITY
   struct ddsi_participant_sec_attributes *sec_attr;
   ddsi_security_info_t security_info;

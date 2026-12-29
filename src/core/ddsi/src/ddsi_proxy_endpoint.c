@@ -113,6 +113,39 @@ static void determine_preferred_uc_locator (ddsi_xlocator_t *dst, struct ddsi_ad
   assert (!ddsi_is_unspec_xlocator (dst));
 }
 
+#ifdef DDS_HAS_TYPELIB
+static void proxy_endpoint_free_type_pair (struct ddsi_domaingv *gv, struct ddsi_type_pair *type_pair, const struct ddsi_guid *guid)
+{
+  if (type_pair->minimal)
+  {
+    ddsi_type_unreg_proxy (gv, type_pair->minimal, guid);
+    ddsi_type_unref (gv, type_pair->minimal);
+  }
+  if (type_pair->complete)
+  {
+    ddsi_type_unreg_proxy (gv, type_pair->complete, guid);
+    ddsi_type_unref (gv, type_pair->complete);
+  }
+  ddsrt_free (type_pair);
+}
+
+static dds_return_t proxy_endpoint_new_type_pair (struct ddsi_domaingv *gv, struct ddsi_type_pair **type_pair, const ddsi_typeinfo_t *type_info, const struct ddsi_guid *guid)
+{
+  dds_return_t ret;
+  struct ddsi_type_pair *tp;
+  if ((tp = ddsrt_calloc (1, sizeof (*tp))) == NULL)
+    return DDS_RETCODE_OUT_OF_RESOURCES;
+  if ((ret = ddsi_type_ref_proxy (gv, &tp->minimal, type_info, DDSI_TYPEID_KIND_MINIMAL, guid)) != DDS_RETCODE_OK
+      || (ret = ddsi_type_ref_proxy (gv, &tp->complete, type_info, DDSI_TYPEID_KIND_COMPLETE, guid)) != DDS_RETCODE_OK)
+  {
+    proxy_endpoint_free_type_pair (gv, tp, guid);
+    return ret;
+  }
+  *type_pair = tp;
+  return DDS_RETCODE_OK;
+}
+#endif
+
 static dds_return_t proxy_endpoint_common_init (struct ddsi_entity_common *e, struct ddsi_proxy_endpoint_common *c, enum ddsi_entity_kind kind, const struct ddsi_guid *guid, ddsrt_wctime_t tcreate, ddsi_seqno_t seq, struct ddsi_proxy_participant *proxypp, struct ddsi_addrset *as, const ddsi_plist_t *plist)
 {
   dds_return_t ret;
@@ -128,21 +161,15 @@ static dds_return_t proxy_endpoint_common_init (struct ddsi_entity_common *e, st
   determine_preferred_uc_locator (&c->loc_uc, as);
   c->vendor = proxypp->vendor;
   c->seq = seq;
+  /* Real SEDP messages have a sequence number > 0 */
+  const bool sedp_pending = (proxypp->static_state != NULL && seq == 0 && !ddsi_is_builtin_entityid (guid->entityid, proxypp->vendor));
+  ddsrt_atomic_st32 (&c->sedp_pending, sedp_pending);
 #ifdef DDS_HAS_TYPELIB
+  c->type_pair = NULL;
   if (plist->qos.present & DDSI_QP_TYPE_INFORMATION)
   {
-    if ((c->type_pair = ddsrt_calloc (1, sizeof (*c->type_pair))) == NULL)
-    {
-      ret = DDS_RETCODE_OUT_OF_RESOURCES;
+    if ((ret = proxy_endpoint_new_type_pair (proxypp->e.gv, &c->type_pair, plist->qos.type_information, guid)) != DDS_RETCODE_OK)
       goto err;
-    }
-    if ((ret = ddsi_type_ref_proxy (proxypp->e.gv, &c->type_pair->minimal, plist->qos.type_information, DDSI_TYPEID_KIND_MINIMAL, guid))
-        || (ret = ddsi_type_ref_proxy (proxypp->e.gv, &c->type_pair->complete, plist->qos.type_information, DDSI_TYPEID_KIND_COMPLETE, guid)))
-      goto err;
-  }
-  else
-  {
-    c->type_pair = NULL;
   }
 #endif
 
@@ -164,19 +191,7 @@ err:
   {
 #ifdef DDS_HAS_TYPELIB
     if (c->type_pair != NULL)
-    {
-      if (c->type_pair->minimal)
-      {
-        ddsi_type_unreg_proxy (proxypp->e.gv, c->type_pair->minimal, guid);
-        ddsi_type_unref (proxypp->e.gv, c->type_pair->minimal);
-      }
-      if (c->type_pair->complete)
-      {
-        ddsi_type_unreg_proxy (proxypp->e.gv, c->type_pair->complete, guid);
-        ddsi_type_unref (proxypp->e.gv, c->type_pair->complete);
-      }
-      ddsrt_free (c->type_pair);
-    }
+      proxy_endpoint_free_type_pair (proxypp->e.gv, c->type_pair, guid);
 #endif
     ddsi_xqos_fini (c->xqos);
     ddsrt_free (c->xqos);
@@ -442,6 +457,47 @@ dds_return_t ddsi_new_proxy_writer (struct ddsi_proxy_writer **proxy_writer, str
     *proxy_writer = pwr;
     return DDS_RETCODE_OK;
   }
+}
+
+void ddsi_proxy_endpoint_sedp_received (struct ddsi_generic_proxy_endpoint *gpe, const struct dds_qos *xqos, ddsrt_wctime_t timestamp)
+{
+  struct ddsi_domaingv * const gv = gpe->e.gv;
+  if (!ddsrt_atomic_ld32 (&gpe->c.sedp_pending))
+    return;
+
+  ddsrt_mutex_lock (&gpe->e.lock);
+  /* It is removed from the entity index prior to dropping the type, see ddsi_delete_proxy_{reader,writer} */
+  if (ddsi_entidx_lookup_guid_untyped (gv->entity_index, &gpe->e.guid) != &gpe->e)
+  {
+    ddsrt_mutex_unlock (&gpe->e.lock);
+    return;
+  }
+#ifdef DDS_HAS_TYPELIB
+  assert (gpe->c.type_pair == NULL);
+  if (xqos->present & DDSI_QP_TYPE_INFORMATION)
+  {
+    if (proxy_endpoint_new_type_pair (gv, &gpe->c.type_pair, xqos->type_information, &gpe->e.guid) != DDS_RETCODE_OK)
+    {
+      /* A regular proxy endpoint would not have been created, so don't match it with dynamic ones */
+      GVLOGDISC ("proxy endpoint "PGUIDFMT": invalid type information\n", PGUID (gpe->e.guid));
+      ddsrt_mutex_unlock (&gpe->e.lock);
+      return;
+    }
+    ddsrt_mutex_lock (&gpe->e.qos_lock);
+    ddsi_xqos_mergein_missing (gpe->c.xqos, xqos, DDSI_QP_TYPE_INFORMATION);
+    ddsrt_mutex_unlock (&gpe->e.qos_lock);
+    ddsi_builtintopic_write_endpoint (gv->builtin_topic_interface, &gpe->e, timestamp, true);
+  }
+#else
+  (void) xqos;
+  (void) timestamp;
+#endif
+  ddsrt_atomic_fence_rel ();
+  ddsrt_atomic_st32 (&gpe->c.sedp_pending, 0);
+  ddsrt_mutex_unlock (&gpe->e.lock);
+
+  /* No effect on those that are already matched */
+  ddsi_update_proxy_endpoint_matching (gv, gpe);
 }
 
 void ddsi_update_proxy_writer (struct ddsi_proxy_writer *pwr, ddsi_seqno_t seq, struct ddsi_addrset *as, const struct dds_qos *xqos, ddsrt_wctime_t timestamp)
@@ -888,6 +944,11 @@ int ddsi_delete_proxy_reader (struct ddsi_domaingv *gv, const struct ddsi_guid *
 
   ddsi_builtintopic_write_endpoint (gv->builtin_topic_interface, &prd->e, timestamp, false);
 #ifdef DDS_HAS_TYPELIB
+  /* The type may have been added after creation, that is done while holding the lock and
+     only if the proxy reader is in the entity index: once we have acquired the lock, it can
+     no longer change. */
+  ddsrt_mutex_lock (&prd->e.lock);
+  ddsrt_mutex_unlock (&prd->e.lock);
   /* Unregister the proxy guid with the ddsi_type before removing from
      entity index, because a tl_lookup_reply could be pending and will
      trigger an update of the endpoint matching for all endpoints that

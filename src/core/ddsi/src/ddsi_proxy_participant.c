@@ -18,6 +18,7 @@
 #include "dds/ddsi/ddsi_domaingv.h"
 #include "dds/ddsi/ddsi_builtin_topic_if.h"
 #include "ddsi__entity.h"
+#include "ddsi__static_discovery.h"
 #include "ddsi__endpoint_match.h"
 #include "ddsi__participant.h"
 #include "ddsi__entity_index.h"
@@ -305,6 +306,7 @@ static void free_proxy_participant (struct ddsi_proxy_participant *proxypp)
 #endif
   ddsi_unref_addrset (proxypp->as_default);
   ddsi_unref_addrset (proxypp->as_meta);
+  ddsi_static_proxypp_state_free (proxypp->static_state);
   ddsi_plist_fini (proxypp->plist);
   ddsrt_free (proxypp->plist);
   ddsi_entity_common_fini (&proxypp->e);
@@ -350,6 +352,8 @@ bool ddsi_new_proxy_participant (struct ddsi_proxy_participant **proxy_participa
     proxypp->redundant_networking = (plist->cyclone_redundant_networking != 0);
   else
     proxypp->redundant_networking = 0;
+
+  proxypp->static_state = ddsi_static_proxypp_state_new (gv, ppguid, plist);
 
   ddsrt_fibheap_init (&ddsi_lease_fhdef_pp, &proxypp->leaseheap_auto);
   ddsrt_fibheap_init (&ddsi_lease_fhdef_pp, &proxypp->leaseheap_man);

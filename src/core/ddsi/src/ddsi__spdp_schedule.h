@@ -47,6 +47,14 @@ void ddsi_spdp_unref_locator (struct spdp_admin *adm, const ddsi_xlocator_t *xlo
 bool ddsi_spdp_force_republish (struct spdp_admin *adm, const struct ddsi_participant *pp, const struct ddsi_proxy_reader *prd)
   ddsrt_nonnull ((1, 2));
 
+// Publish almost immediately, followed by a few repeats at short intervals because SPDP is
+// a best-effort protocol.  For when a remote node needs the update for correct operation.
+//
+// It is asynchronous, so several updates in rapid succession may be combined into one.
+// Not an error if `pp` is not registered.
+void ddsi_spdp_republish_repeatedly (struct spdp_admin *adm, const struct ddsi_participant *pp)
+  ddsrt_nonnull_all;
+
 #if defined (__cplusplus)
 }
 #endif

@@ -75,6 +75,7 @@
 #include "ddsi__vendor.h"
 #include "ddsi__sockwaitset.h"
 #include "ddsi__spdp_schedule.h"
+#include "ddsi__static_discovery.h"
 
 #include "dds__whc.h"
 #include "dds/cdr/dds_cdrstream.h"
@@ -1752,6 +1753,7 @@ int ddsi_init (struct ddsi_domaingv *gv, struct ddsi_psmx_instance_locators *psm
   ddsi_omg_security_init (gv);
 #endif
 
+  gv->static_system = NULL;
   gv->spdp_schedule = ddsi_spdp_scheduler_new (gv, add_localhost_to_initial_peers);
   if (gv->spdp_schedule == NULL)
     abort (); // FIXME: handle OOM here, it is not that hard ...
@@ -2183,6 +2185,7 @@ void ddsi_fini (struct ddsi_domaingv *gv)
   for (int i = 0; i < (int) gv->n_interfaces; i++)
     ddsrt_free (gv->interfaces[i].name);
 
+  ddsi_static_system_free (gv->static_system);
   ddsi_xmsgpool_free (gv->xmsgpool);
   GVLOG (DDS_LC_CONFIG, "Finis.\n");
 }

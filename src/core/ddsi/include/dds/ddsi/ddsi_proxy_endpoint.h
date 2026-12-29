@@ -41,6 +41,7 @@ struct ddsi_proxy_endpoint_common
   ddsi_guid_t group_guid; /* 0:0:0:0 if not available */
   ddsi_vendorid_t vendor; /* cached from proxypp->vendor */
   ddsi_seqno_t seq; /* sequence number of most recent SEDP message */
+  ddsrt_atomic_uint32_t sedp_pending; /* 1 iff created from the system definition and SEDP data has not been received (yet), see ddsi__static_discovery.h; type_pair is set before this becomes 0 */
 #ifdef DDS_HAS_TYPELIB
   struct ddsi_type_pair *type_pair;
 #endif

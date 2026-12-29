@@ -19,6 +19,7 @@
 #include "dds/ddsrt/log.h"
 #include "dds/ddsi/ddsi_domaingv.h"
 #include "ddsi__discovery.h"
+#include "ddsi__static_discovery.h"
 #include "ddsi__discovery_addrset.h"
 #include "ddsi__discovery_endpoint.h"
 #include "ddsi__serdata_plist.h"
@@ -254,6 +255,8 @@ int ddsi_sedp_write_writer (struct ddsi_writer *wr)
   if (ddsi_is_builtin_entityid (wr->e.guid.entityid, DDSI_VENDORID_ECLIPSE) || wr->e.onlylocal)
     return 0;
 
+  ddsi_static_announce_writer (wr);
+
   unsigned entityid = ddsi_determine_publication_writer (wr);
   struct ddsi_writer *sedp_wr = ddsi_get_sedp_writer (wr->c.pp, entityid);
   if (sedp_wr == NULL)
@@ -279,6 +282,8 @@ int ddsi_sedp_write_reader (struct ddsi_reader *rd)
 {
   if (ddsi_is_builtin_entityid (rd->e.guid.entityid, DDSI_VENDORID_ECLIPSE) || rd->e.onlylocal)
     return 0;
+
+  ddsi_static_announce_reader (rd);
 
   unsigned entityid = ddsi_determine_subscription_writer (rd);
   struct ddsi_writer *sedp_wr = ddsi_get_sedp_writer (rd->c.pp, entityid);
@@ -322,6 +327,9 @@ int ddsi_sedp_write_reader (struct ddsi_reader *rd)
 
 int ddsi_sedp_dispose_unregister_writer (struct ddsi_writer *wr)
 {
+  /* also if only local: the application must be able to create it again */
+  ddsi_static_retract_endpoint (wr->c.pp, &wr->e.guid);
+
   if (ddsi_is_builtin_entityid (wr->e.guid.entityid, DDSI_VENDORID_ECLIPSE) || wr->e.onlylocal)
     return 0;
 
@@ -335,6 +343,9 @@ int ddsi_sedp_dispose_unregister_writer (struct ddsi_writer *wr)
 
 int ddsi_sedp_dispose_unregister_reader (struct ddsi_reader *rd)
 {
+  /* also if only local: the application must be able to create it again */
+  ddsi_static_retract_endpoint (rd->c.pp, &rd->e.guid);
+
   if (ddsi_is_builtin_entityid (rd->e.guid.entityid, DDSI_VENDORID_ECLIPSE) || rd->e.onlylocal)
     return 0;
 
@@ -537,7 +548,11 @@ void ddsi_handle_sedp_alive_endpoint (const struct ddsi_receiver_state *rst, dds
     if (sedp_kind == SEDP_KIND_WRITER)
     {
       if (pwr)
+      {
         ddsi_update_proxy_writer (pwr, seq, as, xqos, timestamp);
+        if (seq > 0)
+          ddsi_proxy_endpoint_sedp_received ((struct ddsi_generic_proxy_endpoint *) pwr, xqos, timestamp);
+      }
       else
       {
         struct ddsi_proxy_writer *proxy_writer;
@@ -549,7 +564,11 @@ void ddsi_handle_sedp_alive_endpoint (const struct ddsi_receiver_state *rst, dds
     else
     {
       if (prd)
+      {
         ddsi_update_proxy_reader (prd, seq, as, xqos, timestamp);
+        if (seq > 0)
+          ddsi_proxy_endpoint_sedp_received ((struct ddsi_generic_proxy_endpoint *) prd, xqos, timestamp);
+      }
       else
       {
         struct ddsi_proxy_reader *proxy_reader;
