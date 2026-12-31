@@ -271,6 +271,30 @@ jobs:
             toolchain: x86_64-zephyr-elf
             build_args: -DBUILD_TESTS=1 -DEXTRA_CONF_FILE=tests.conf
             testing: true
+          - name: 'Zephyr 4.3 (Deb, QEMU x86)'
+            version: v4.3.2
+            board: qemu_x86
+            toolchain: x86_64-zephyr-elf
+            build_args: -DBUILD_TESTS=1 -DEXTRA_CONF_FILE=tests.conf
+            testing: true
+          - name: 'Zephyr 4.4 (Deb, QEMU x86)'
+            version: v4.4.3
+            board: qemu_x86
+            toolchain: x86_64-zephyr-elf
+            build_args: -DBUILD_TESTS=1 -DEXTRA_CONF_FILE=tests.conf
+            testing: true
+          - name: 'Zephyr 3.6 (Deb, Hello World)'
+            version: v3.6.0
+            board: s32z270dc2_rtu0_r52
+            build_args: -DBUILD_HELLOWORLD_SUB=1
+          - name: 'Zephyr 3.7 (Deb, Hello World)'
+            version: v3.7.2
+            board: s32z2xxdc2/s32z270/rtu0
+            build_args: -DBUILD_HELLOWORLD_SUB=1
+          - name: 'Zephyr 4.5 (Deb, Hello World)'
+            version: v4.5.1
+            board: s32z2xxdc2/s32z270/rtu0
+            build_args: -DBUILD_HELLOWORLD_SUB=1
     steps:
       - name: Checkout
         uses: actions/checkout@v6.0.2
