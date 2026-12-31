@@ -43,6 +43,26 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6.0.2
+      # A package published from a public repository can be public, so first push an
+      # empty image and only continue if that can't be read without logging in
+      - name: Check that the package is private
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="${IMAGE%:*}"
+          printf 'FROM scratch\nCOPY <<EOT /empty\nEOT\n' | docker build \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --tag "$name:empty" -
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+          docker push "$name:empty"
+          docker logout ghcr.io
+          package="${name#ghcr.io/}"
+          token=$(curl -sS "https://ghcr.io/token?service=ghcr.io&scope=repository:$package:pull" | jq -r '.token // empty')
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "https://ghcr.io/v2/$package/tags/list")
+          if [[ "$code" != 401 && "$code" != 403 ]]; then
+            echo "::error::$name is not private (HTTP $code), but the QNX SDP can't be redistributed: make the package private in its settings and run this again"
+            exit 1
+          fi
       - name: Build
         env:
           QNX_USER: ${{ secrets.QNX_USER }}
@@ -64,10 +84,3 @@ jobs:
           docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
           docker push "$IMAGE"
           docker logout ghcr.io
-      # New packages are private, unless somebody changed that
-      - name: Check that the image is private
-        run: |
-          if docker manifest inspect "$IMAGE" > /dev/null 2>&1; then
-            echo "::error::$IMAGE is public, but the QNX SDP can't be redistributed: make the package private"
-            exit 1
-          fi

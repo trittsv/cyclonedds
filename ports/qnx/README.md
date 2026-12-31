@@ -35,6 +35,9 @@ and for pull requests from forks, as these have no access to it. To set it up:
    `ghcr.io/<owner>/cyclonedds-qnx:8.0`.
 4. Run the workflow `QNX image`, which builds the image from the `Dockerfile` and
    pushes it. It also runs when the `Dockerfile` changes.
+5. The first run can fail because the new package is public. It then only contains an
+   empty image: change the visibility to private in the settings of the package and run
+   the workflow again.
 
 The image contains the SDP and the license, so the package must remain private.
 
