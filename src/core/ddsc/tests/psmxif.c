@@ -150,13 +150,20 @@ ${CYCLONEDDS_URI}${CYCLONEDDS_URI:+,}\
   return participant;
 }
 
+static void delete_all_domains (void)
+{
+  // The CDDS PSMX plugin leaves its own domain behind. If that isn't deleted, its threads
+  // are still running at exit and the next test in this process can't use the plugin.
+  (void) dds_delete (DDS_CYCLONEDDS_HANDLE);
+}
+
 /// @brief Check that creating a domain with more than one psmx interface succeeds.
 /// @methodology
 /// - Create a config string with two psmx interfaces.
 /// - Try to create a domain using this config string.
 /// - Expectation: Successfully created the domain.
 ///
-CU_Test(ddsc_psmxif, config_multiple_psmx)
+CU_Test(ddsc_psmxif, config_multiple_psmx, .fini = delete_all_domains)
 {
   dds_domainid_t domainId = 0;
   char* configstr_in = NULL;
@@ -258,12 +265,12 @@ static void do_psmxif_instance_name (const char *dummylib)
   }
 }
 
-CU_Test(ddsc_psmxif, instance_name)
+CU_Test(ddsc_psmxif, instance_name, .fini = delete_all_domains)
 {
   do_psmxif_instance_name ("dummy");
 }
 
-CU_Test(ddsc_psmxif, instance_name_v0)
+CU_Test(ddsc_psmxif, instance_name_v0, .fini = delete_all_domains)
 {
   do_psmxif_instance_name ("dummy_v0");
 }
@@ -435,12 +442,12 @@ static void do_psmxif_shared_memory (const char *dummylib)
   }
 }
 
-CU_Test(ddsc_psmxif, shared_memory)
+CU_Test(ddsc_psmxif, shared_memory, .fini = delete_all_domains)
 {
   do_psmxif_shared_memory ("dummy");
 }
 
-CU_Test(ddsc_psmxif, shared_memory_v0)
+CU_Test(ddsc_psmxif, shared_memory_v0, .fini = delete_all_domains)
 {
   do_psmxif_shared_memory ("dummy_v0");
 }
@@ -468,7 +475,7 @@ static void check_psmx_instances (dds_entity_t e, uint32_t nexp, const char **ve
   dds_delete_qos (qos);
 }
 
-CU_Test(ddsc_psmxif, reject_invalid_psmx_instances_qos)
+CU_Test(ddsc_psmxif, reject_invalid_psmx_instances_qos, .fini = delete_all_domains)
 {
   static const char *configstr_in = "\
 ${CYCLONEDDS_URI}${CYCLONEDDS_URI:+,}\
@@ -549,7 +556,7 @@ ${CYCLONEDDS_URI}${CYCLONEDDS_URI:+,}\
   dds_delete (dom);
 }
 
-CU_Test(ddsc_psmxif, create_topic_failure)
+CU_Test(ddsc_psmxif, create_topic_failure, .fini = delete_all_domains)
 {
   static const char *configstr_in = "\
 ${CYCLONEDDS_URI}${CYCLONEDDS_URI:+,}\
