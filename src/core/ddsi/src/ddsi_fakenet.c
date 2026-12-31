@@ -1190,7 +1190,7 @@ static void set_recvmsg_control (const struct fake_socket *s, const struct fake_
   cmsg->cmsg_type = IP_PKTINFO;
   struct in_pktinfo *pktinfo = (struct in_pktinfo *) CMSG_DATA (cmsg);
   memset (pktinfo, 0, sizeof (*pktinfo));
-#if defined __APPLE__ || defined _WIN32
+#if defined __APPLE__ || defined _WIN32 || defined __VXWORKS__
   pktinfo->ipi_ifindex = (unsigned int) p->if_index;
 #else
   pktinfo->ipi_ifindex = (int) p->if_index;

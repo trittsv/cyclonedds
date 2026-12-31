@@ -44,7 +44,7 @@ typedef uint32_t ddsrt_thread_list_id_t;
 #elif defined(__VXWORKS__)
 /* TODO: Verify taskIdSelf is the right function to use on VxWorks */
 typedef TASK_ID ddsrt_tid_t;
-# if defined(_WRS_CONFIG_LP64)
+# if defined(_WRS_CONFIG_LP64) && !defined(__RTP__)
 #   define PRIdTID PRIuPTR /* typedef struct windTcb *TASK_ID */
 # else
 #   define PRIdTID "d" /* typedef int TASK_ID */
