@@ -966,14 +966,21 @@ static bool eq_DynamicData_KMsg (const void *vsent, const void *vrecvd, bool val
   }
 }
 
-CU_Test(ddsc_psmx, one_writer, .timeout = 240)
+static void delete_all_domains (void)
+{
+  // The CDDS PSMX plugin leaves its own domain behind. If that isn't deleted, its threads
+  // are still running at exit and the next test in this process can't use the plugin.
+  (void) dds_delete (DDS_CYCLONEDDS_HANDLE);
+}
+
+CU_Test(ddsc_psmx, one_writer, .fini = delete_all_domains, .timeout = 240)
 {
   failed = false;
   dotest (&PsmxType1_desc, &(const PsmxType1){ {5, 3}, 53 }, eq_PsmxType1, LDM_NONE, WM_NORMAL, false);
   CU_ASSERT (!failed);
 }
 
-CU_Test(ddsc_psmx, one_writer_dynsize, .timeout = 240)
+CU_Test(ddsc_psmx, one_writer_dynsize, .fini = delete_all_domains, .timeout = 240)
 {
   failed = false;
   dotest (&DynamicData_Msg_desc, &(const DynamicData_Msg){
@@ -987,7 +994,7 @@ CU_Test(ddsc_psmx, one_writer_dynsize, .timeout = 240)
   CU_ASSERT (!failed);
 }
 
-CU_Test(ddsc_psmx, one_writer_dynsize_strkey, .timeout = 240)
+CU_Test(ddsc_psmx, one_writer_dynsize_strkey, .fini = delete_all_domains, .timeout = 240)
 {
   failed = false;
   dotest (&DynamicData_KMsg_desc, &(const DynamicData_KMsg){
@@ -1001,49 +1008,49 @@ CU_Test(ddsc_psmx, one_writer_dynsize_strkey, .timeout = 240)
   CU_ASSERT (!failed);
 }
 
-CU_Test(ddsc_psmx, one_writer_fastpath, .timeout = 240)
+CU_Test(ddsc_psmx, one_writer_fastpath, .fini = delete_all_domains, .timeout = 240)
 {
   failed = false;
   dotest (&PsmxType1_desc, &(const PsmxType1){ {7, 3}, 73 }, eq_PsmxType1, LDM_FASTPATH, WM_NORMAL, false);
   CU_ASSERT (!failed);
 }
 
-CU_Test(ddsc_psmx, one_writer_slowpath, .timeout = 240)
+CU_Test(ddsc_psmx, one_writer_slowpath, .fini = delete_all_domains, .timeout = 240)
 {
   failed = false;
   dotest (&Space_Type3_desc, &(const PsmxType1){ {2, 3}, 23 }, eq_PsmxType1, LDM_SLOWPATH, WM_NORMAL, false);
   CU_ASSERT (!failed);
 }
 
-CU_Test(ddsc_psmx, one_writer_wloan, .timeout = 240)
+CU_Test(ddsc_psmx, one_writer_wloan, .fini = delete_all_domains, .timeout = 240)
 {
   failed = false;
   dotest (&PsmxType1_desc, &(const PsmxType1){ {3, 7}, 37 }, eq_PsmxType1, LDM_NONE, WM_LOAN, false);
   CU_ASSERT (!failed);
 }
 
-CU_Test(ddsc_psmx, one_writer_rloan, .timeout = 240)
+CU_Test(ddsc_psmx, one_writer_rloan, .fini = delete_all_domains, .timeout = 240)
 {
   failed = false;
   dotest (&PsmxType1_desc, &(const PsmxType1){ {11, 17}, 251 }, eq_PsmxType1, LDM_NONE, WM_NORMAL, true);
   CU_ASSERT (!failed);
 }
 
-CU_Test(ddsc_psmx, one_writer_wrloan, .timeout = 240)
+CU_Test(ddsc_psmx, one_writer_wrloan, .fini = delete_all_domains, .timeout = 240)
 {
   failed = false;
   dotest (&PsmxType1_desc, &(const PsmxType1){ {5113, 51}, 13 }, eq_PsmxType1, LDM_NONE, WM_LOAN, true);
   CU_ASSERT (!failed);
 }
 
-CU_Test(ddsc_psmx, one_writer_forwardcdr, .timeout = 240)
+CU_Test(ddsc_psmx, one_writer_forwardcdr, .fini = delete_all_domains, .timeout = 240)
 {
   failed = false;
   dotest (&PsmxType1_desc, &(const PsmxType1){ {5, 3}, 53 }, eq_PsmxType1, LDM_NONE, WM_FORWARDCDR, false);
   CU_ASSERT (!failed);
 }
 
-CU_Test(ddsc_psmx, one_writer_forwardcdr_dynsize, .timeout = 240)
+CU_Test(ddsc_psmx, one_writer_forwardcdr_dynsize, .fini = delete_all_domains, .timeout = 240)
 {
   failed = false;
   dotest (&DynamicData_Msg_desc, &(const DynamicData_Msg){
@@ -1057,7 +1064,7 @@ CU_Test(ddsc_psmx, one_writer_forwardcdr_dynsize, .timeout = 240)
   CU_ASSERT (!failed);
 }
 
-CU_Test(ddsc_psmx, one_writer_forwardcdr_dynsize_strkey, .timeout = 240)
+CU_Test(ddsc_psmx, one_writer_forwardcdr_dynsize_strkey, .fini = delete_all_domains, .timeout = 240)
 {
   failed = false;
   dotest (&DynamicData_KMsg_desc, &(const DynamicData_KMsg){
@@ -1079,7 +1086,7 @@ static bool reject_loaned_sample (const void *sample, void *arg)
   return false;
 }
 
-CU_Test (ddsc_psmx, filtered_writer_loan)
+CU_Test (ddsc_psmx, filtered_writer_loan, .fini = delete_all_domains)
 {
   const dds_entity_t pp = create_participant (0);
   char name[100];
@@ -1121,7 +1128,7 @@ CU_Test (ddsc_psmx, filtered_writer_loan)
   CU_ASSERT_EQ_FATAL (dds_delete (dds_get_parent (pp)), DDS_RETCODE_OK);
 }
 
-CU_Test(ddsc_psmx, return_loan)
+CU_Test(ddsc_psmx, return_loan, .fini = delete_all_domains)
 {
   dds_return_t rc;
   const dds_entity_t pp = create_participant (0);
@@ -1146,7 +1153,7 @@ CU_Test(ddsc_psmx, return_loan)
   CU_ASSERT_EQ_FATAL (rc, DDS_RETCODE_OK);
 }
 
-CU_Test(ddsc_psmx, partition_xtalk)
+CU_Test(ddsc_psmx, partition_xtalk, .fini = delete_all_domains)
 {
   dds_return_t rc;
   const dds_entity_t pp = create_participant (0);
@@ -1248,7 +1255,7 @@ CU_Test(ddsc_psmx, partition_xtalk)
 /// @methodology
 /// - Create endpoints with a from a default domain.
 /// - Assert that shared memory is not available.
-CU_Test(ddsc_psmx, no_shared_memory)
+CU_Test(ddsc_psmx, no_shared_memory, .fini = delete_all_domains)
 {
   dds_entity_t participant, topic, writer, reader;
 
@@ -1272,7 +1279,7 @@ CU_Test(ddsc_psmx, no_shared_memory)
 }
 
 #define MAX_SAMPLES 8
-CU_Test (ddsc_psmx, basic)
+CU_Test (ddsc_psmx, basic, .fini = delete_all_domains)
 {
   dds_return_t rc;
   void *samples[MAX_SAMPLES];
@@ -1327,7 +1334,7 @@ CU_Test (ddsc_psmx, basic)
   dds_delete (dds_get_parent (participant));
 }
 
-CU_Test (ddsc_psmx, local_zero_copy)
+CU_Test (ddsc_psmx, local_zero_copy, .fini = delete_all_domains)
 {
   const struct {
     const dds_topic_descriptor_t *desc;
@@ -1507,7 +1514,7 @@ static bool data_equal (const dds_topic_descriptor_t *tpdesc, const void *a, con
   return eq;
 }
 
-CU_Test (ddsc_psmx, writer_loan)
+CU_Test (ddsc_psmx, writer_loan, .fini = delete_all_domains)
 {
   const struct {
     const dds_topic_descriptor_t *desc;
@@ -1628,7 +1635,7 @@ CU_Test (ddsc_psmx, writer_loan)
   dds_delete (dds_get_parent (pp));
 }
 
-CU_Test (ddsc_psmx, reader_loan_on_delete)
+CU_Test (ddsc_psmx, reader_loan_on_delete, .fini = delete_all_domains)
 {
   dds_return_t rc;
 
@@ -1707,7 +1714,7 @@ CU_Test (ddsc_psmx, reader_loan_on_delete)
   dds_delete (dds_get_parent (dpw));
 }
 
-CU_Test (ddsc_psmx, configstr)
+CU_Test (ddsc_psmx, configstr, .fini = delete_all_domains)
 {
   typedef struct kv { const char *k; const char *v; } kv_t;
   const struct { const char *in; const char *out; size_t nkv; const kv_t *kv; } cases[] = {
@@ -1867,7 +1874,7 @@ static void do_multi_psmx_get_loans (const bool include_real, const bool include
 // Used to be a CU_Theory, but ASAN doesn't like loading psmx_cdds, unloading it and loading it again,
 // claiming that it violates the ODR rule for cdds_psmx_data_desc.  Clearly ASAN is wrong, and working
 // around it is the practical solution.
-CU_Test (ddsc_multi_psmx, get_loans_1) { do_multi_psmx_get_loans (true, true, true, true); }
-CU_Test (ddsc_multi_psmx, get_loans_2) { do_multi_psmx_get_loans (true, false, true, true); }
-CU_Test (ddsc_multi_psmx, get_loans_3) { do_multi_psmx_get_loans (false, true, true, false); }
-CU_Test (ddsc_multi_psmx, get_loans_4) { do_multi_psmx_get_loans (false, false, true, true); }
+CU_Test (ddsc_multi_psmx, get_loans_1, .fini = delete_all_domains) { do_multi_psmx_get_loans (true, true, true, true); }
+CU_Test (ddsc_multi_psmx, get_loans_2, .fini = delete_all_domains) { do_multi_psmx_get_loans (true, false, true, true); }
+CU_Test (ddsc_multi_psmx, get_loans_3, .fini = delete_all_domains) { do_multi_psmx_get_loans (false, true, true, false); }
+CU_Test (ddsc_multi_psmx, get_loans_4, .fini = delete_all_domains) { do_multi_psmx_get_loans (false, false, true, true); }
