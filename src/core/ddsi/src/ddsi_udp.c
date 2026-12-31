@@ -277,6 +277,8 @@ static dds_return_t ddsi_udp_conn_write (struct ddsi_tran_conn * conn_cmn, const
 #if defined _WIN32 && !defined WINCE
   ddsrt_mtime_t timeout = DDSRT_MTIME_NEVER;
   ddsrt_mtime_t tnow = { 0 };
+#elif defined __VXWORKS__
+  ddsrt_mtime_t timeout = DDSRT_MTIME_NEVER;
 #endif
   union addr dstaddr;
   assert (msgfrags->niov <= INT_MAX);
@@ -295,6 +297,11 @@ static dds_return_t ddsi_udp_conn_write (struct ddsi_tran_conn * conn_cmn, const
 
 #if MSG_NOSIGNAL && !LWIP_SOCKET
   sendflags |= MSG_NOSIGNAL;
+#endif
+#if defined __VXWORKS__
+  // Sending to a socket on the same machine blocks while its receive buffer is full, which would be
+  // forever if it is one of our own and the receive threads have been stopped already
+  sendflags |= MSG_DONTWAIT;
 #endif
   rc = ddsrt_sendmsg (conn->m_sockext.sock, &msg, sendflags, &nsent);
   if (rc != DDS_RETCODE_OK)
@@ -324,6 +331,17 @@ static dds_return_t ddsi_udp_conn_write (struct ddsi_tran_conn * conn_cmn, const
         WSANETWORKEVENTS ev;
         WaitForSingleObject (conn->m_sockEvent, 5);
         WSAEnumNetworkEvents (conn->m_sockext.sock, conn->m_sockEvent, &ev);
+      }
+#elif defined __VXWORKS__
+      if (rc == DDS_RETCODE_TRY_AGAIN)
+      {
+        // Drop the datagram after a little while, the upper layers allow for packet loss anyway
+        const ddsrt_mtime_t tnow = ddsrt_time_monotonic ();
+        if (timeout.v == DDSRT_MTIME_NEVER.v)
+          timeout = ddsrt_mtime_add_duration (tnow, DDS_MSECS (10));
+        else if (tnow.v >= timeout.v)
+          break;
+        dds_sleepfor (DDS_MSECS (1));
       }
 #endif
       rc = ddsrt_sendmsg (conn->m_sockext.sock, &msg, sendflags, &nsent);
