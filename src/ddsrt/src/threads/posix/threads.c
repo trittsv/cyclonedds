@@ -305,8 +305,10 @@ ddsrt_thread_create (
 
 #if defined(__VXWORKS__)
   /* pthread_setname_np is not available on VxWorks. Use pthread_attr_setname
-     instead (proprietary VxWorks extension). */
-  (void)pthread_attr_setname (&pattr, (char *) name);
+     instead (proprietary VxWorks extension). Creating a thread with an empty name
+     fails, without a name it gets a default one. */
+  if (name[0] != '\0')
+    (void)pthread_attr_setname (&pattr, (char *) name);
 #endif
 
 #if !defined(__ZEPHYR__)
