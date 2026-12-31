@@ -236,6 +236,73 @@ jobs:
           cmake -B build -DCMAKE_BUILD_TYPE=Release -DENABLE_SSL=off -DWERROR=on ${{ matrix.cmake_args }}
           cmake --build build --parallel 4
 
+  android:
+    name: B&T ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: 'Android 14 (Deb, QEMU x86_64)'
+            api_level: 34
+    env:
+      # The tests need the same path on the host and in the emulator, where this is
+      # the only directory from which programs can be run
+      SOURCE_DIR: /data/local/tmp/cyclonedds
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6.0.2
+      - name: Prepare
+        run: |
+          sudo mkdir -p "$SOURCE_DIR"
+          sudo chown "$USER" "$SOURCE_DIR"
+          cp -r . "$SOURCE_DIR"
+          # Allow the emulator to use KVM
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Build IDL compiler
+        run: |
+          cd "$SOURCE_DIR"
+          cmake -B host -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/host/install" -DENABLE_SSL=off -DBUILD_DDSPERF=off
+          cmake --build host --parallel 4 --target install
+      - name: Build
+        run: |
+          cd "$SOURCE_DIR"
+          cmake -B build \
+                -DCMAKE_BUILD_TYPE=Debug \
+                -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+                -DCMAKE_CROSSCOMPILING_EMULATOR="$PWD/ports/android/run-on-target.sh" \
+                -DCMAKE_FIND_ROOT_PATH="$PWD/host/install" \
+                -DCMAKE_PREFIX_PATH="$PWD/host/install" \
+                -DANDROID_ABI=x86_64 \
+                -DANDROID_PLATFORM=android-28 \
+                -DENABLE_SSL=off \
+                -DBUILD_EXAMPLES=on \
+                -DBUILD_TESTING=on \
+                -DWERROR=on
+          cmake --build build --parallel 4 -- --keep-going
+      - name: Run tests in QEMU
+        timeout-minutes: 40
+        uses: ReactiveCircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: ${{ matrix.api_level }}
+          arch: x86_64
+          target: default
+          cores: 4
+          ram-size: 4096M
+          disk-size: 8G
+          script: ports/android/run-tests.sh "$SOURCE_DIR"
+      - name: Store test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: test-results-${{ matrix.name }}
+          path: /data/local/tmp/cyclonedds/build/Testing/**/Test.xml
+          if-no-files-found: ignore
+          overwrite: true
+
   freertos:
     name: B&T ${{ matrix.name }}
     runs-on: ubuntu-24.04
