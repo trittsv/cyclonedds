@@ -395,7 +395,7 @@ jobs:
         run: |
           cd "$SOURCE_DIR"
           # Some of the tests use files from the source directory
-          tar -c -f - -C / --exclude='*.o' --exclude='*.a' "${SOURCE_DIR#/}/src" "${SOURCE_DIR#/}/build" |
+          tar -c -f - -C / --exclude='*.o' --exclude='*.a' --exclude=CMakeFiles "${SOURCE_DIR#/}/src" "${SOURCE_DIR#/}/build" |
             ssh -F "$QNX_SSH_CONFIG" qnx 'cd / && tar -x -f -'
           cd build
           ctest --repeat after-timeout:3 -j 4 --output-on-failure -T test -E '^ddsrt_random_default_random$'

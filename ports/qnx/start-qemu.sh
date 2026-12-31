@@ -32,7 +32,7 @@ EOT
 mkdir image
 cd image
 mkqnximage --build --type=qemu --arch=x86_64 --hostname=qnx --ip=dhcp \
-  --ssh-ident="$PWD/../id_ed25519.pub" --sys-size=1000 --data-size=2000
+  --ssh-ident="$PWD/../id_ed25519.pub" --sys-size=1000 --data-size=2000 --data-inodes=40000
 
 qemu-system-x86_64 \
   -smp 4 \
