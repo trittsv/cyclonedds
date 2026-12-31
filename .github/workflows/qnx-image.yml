@@ -1,0 +1,73 @@
+#
+# Copyright(c) 2026 ZettaScale Technology and others
+#
+# This program and the accompanying materials are made available under the
+# terms of the Eclipse Public License v. 2.0 which is available at
+# http://www.eclipse.org/legal/epl-2.0, or the Eclipse Distribution License
+# v. 1.0 which is available at
+# http://www.eclipse.org/org/documents/edl-v10.php.
+#
+# SPDX-License-Identifier: EPL-2.0 OR BSD-3-Clause
+#
+
+#
+# Builds the private image with the QNX SDP for the QNX jobs of the "Build and
+# test" workflow, see ports/qnx/README.md for the secrets and the variable
+#
+name: QNX image
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - ports/qnx/Dockerfile
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+
+jobs:
+  image:
+    name: Build QNX image
+    if: vars.QNX_IMAGE != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ${{ vars.QNX_IMAGE }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6.0.2
+      - name: Build
+        env:
+          QNX_USER: ${{ secrets.QNX_USER }}
+          QNX_PASSWORD: ${{ secrets.QNX_PASSWORD }}
+          QNX_LICENSE_KEY: ${{ secrets.QNX_LICENSE_KEY }}
+        run: |
+          : "${QNX_USER:?secret not set}" "${QNX_PASSWORD:?secret not set}" "${QNX_LICENSE_KEY:?secret not set}"
+          # The label gives the workflows of this repository access to the image
+          docker build \
+            --secret id=qnx_user,env=QNX_USER \
+            --secret id=qnx_password,env=QNX_PASSWORD \
+            --secret id=qnx_license_key,env=QNX_LICENSE_KEY \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --tag "$IMAGE" - < ports/qnx/Dockerfile
+      - name: Push
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+          docker push "$IMAGE"
+          docker logout ghcr.io
+      # New packages are private, unless somebody changed that
+      - name: Check that the image is private
+        run: |
+          if docker manifest inspect "$IMAGE" > /dev/null 2>&1; then
+            echo "::error::$IMAGE is public, but the QNX SDP can't be redistributed: make the package private"
+            exit 1
+          fi

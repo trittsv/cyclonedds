@@ -318,6 +318,96 @@ jobs:
           west build -t run | tee qemu.log || true
           grep -q 'PROJECT EXECUTION SUCCESSFUL' qemu.log
 
+  # The QNX SDP can't be redistributed, so it is in a private image. Pull requests
+  # from forks have no access to it, see ports/qnx/README.md.
+  qnx:
+    name: ${{ matrix.testing && 'B&T' || 'Build' }} ${{ matrix.name }}
+    if: >-
+      vars.QNX_IMAGE != '' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: 'QNX 8.0 (Rel, arm64)'
+            arch: aarch64le
+            build_type: Release
+          - name: 'QNX 8.0 (Deb, QEMU x86_64)'
+            arch: x86_64
+            build_type: Debug
+            testing: true
+    container:
+      image: ${{ vars.QNX_IMAGE }}
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ github.token }}
+      options: --device=/dev/kvm
+    defaults:
+      run:
+        shell: bash
+    env:
+      # The tests need the same path on the host and the target, where only /data
+      # is writable
+      SOURCE_DIR: /data/cyclonedds
+      QNX_SSH_CONFIG: /tmp/qnx/ssh_config
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6.0.2
+      - name: Prepare
+        run: |
+          mkdir -p /data
+          cp -r "$PWD" "$SOURCE_DIR"
+          # The home directory is a different one in GitHub Actions
+          cp -r /root/.qnx ~
+      - name: Build IDL compiler
+        run: |
+          cd "$SOURCE_DIR"
+          cmake -B host -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/host/install" -DENABLE_SSL=off -DBUILD_DDSPERF=off
+          cmake --build host --parallel 4 --target install
+      - name: Build
+        run: |
+          cd "$SOURCE_DIR"
+          source /root/qnx800/qnxsdp-env.sh
+          cmake -B build \
+                -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
+                -DCMAKE_TOOLCHAIN_FILE="$PWD/ports/qnx/qnx-sdp800-${{ matrix.arch }}.cmake" \
+                -DCMAKE_CROSSCOMPILING_EMULATOR="$PWD/ports/qnx/run-on-target.sh" \
+                -DCMAKE_PREFIX_PATH="$PWD/host/install" \
+                -DENABLE_SSL=off \
+                -DBUILD_DDSPERF=on \
+                -DBUILD_EXAMPLES=on \
+                -DBUILD_TESTING=${{ matrix.testing && 'on' || 'off' }}
+          cmake --build build --parallel 4
+      - name: Start QNX in QEMU
+        if: matrix.testing
+        timeout-minutes: 10
+        run: |
+          source /root/qnx800/qnxsdp-env.sh
+          "$SOURCE_DIR/ports/qnx/start-qemu.sh" /tmp/qnx
+      - name: Run tests in QEMU
+        if: matrix.testing
+        timeout-minutes: 30
+        run: |
+          cd "$SOURCE_DIR"
+          # Some of the tests use files from the source directory
+          tar -c -f - -C / --exclude='*.o' --exclude='*.a' "${SOURCE_DIR#/}/src" "${SOURCE_DIR#/}/build" |
+            ssh -F "$QNX_SSH_CONFIG" qnx 'cd / && tar -x -f -'
+          cd build
+          ctest --repeat after-timeout:3 -j 4 --output-on-failure -T test -E '^ddsrt_random_default_random$'
+      - name: Store test results
+        if: ${{ !cancelled() && matrix.testing }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: test-results-${{ matrix.name }}
+          path: /data/cyclonedds/build/Testing/**/Test.xml
+          if-no-files-found: ignore
+          overwrite: true
+
   report:
     name: Coverage report
     needs: build_and_test
