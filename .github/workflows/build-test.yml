@@ -382,7 +382,7 @@ jobs:
                 -DBUILD_DDSPERF=on \
                 -DBUILD_EXAMPLES=on \
                 -DBUILD_TESTING=${{ matrix.testing && 'on' || 'off' }}
-          cmake --build build --parallel 4
+          cmake --build build --parallel 4 -- --keep-going
       - name: Start QNX in QEMU
         if: matrix.testing
         timeout-minutes: 10
