@@ -1538,6 +1538,9 @@ static void dowritelike (struct oneliner_ctx *ctx, const char *name, bool fail, 
   print_timestamp (ctx, ts);
   mprintf (ctx, "\n");
   ret = fn (ctx->es[ent], &sample, ts);
+  // the next one must have a later time stamp, also if the resolution of the clock is low
+  while (dds_time () == ts)
+    dds_sleepfor (DDS_MSECS (1));
   if (!fail)
   {
     if (ret != 0)
