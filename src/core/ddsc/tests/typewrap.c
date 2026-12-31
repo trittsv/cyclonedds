@@ -1510,8 +1510,8 @@ CU_Theory ((bool wait_outer, bool wait_before_install), ddsc_typewrap, retry_dep
 
 CU_Test (ddsc_typewrap, validate_partial_after_promotion, .init = typewrap_validation_retry_init, .fini = typewrap_allocator_fini)
 {
-  enum { BASE, INNER, ARM, MISSING, PARENT, NTYPES };
-  const char *const names[] = { "Base", "Inner", "Arm", "Missing" };
+  enum { BASE, INNER, MIDDLE, MISSING, PARENT, NTYPES };
+  const char *const names[] = { "Base", "Inner", "Middle", "Missing" };
   const ddsi_typeid_t integer = { .x = { ._d = DDS_XTypes_TK_INT32 } };
   struct DDS_XTypes_TypeObject objects[NTYPES];
   struct DDS_XTypes_CompleteStructMember members[PARENT], parent_members[2];
@@ -1524,9 +1524,9 @@ CU_Test (ddsc_typewrap, validate_partial_after_promotion, .init = typewrap_valid
     child = &ids[i];
   }
 
-  /* Parent reaches Base directly by inheritance and indirectly through Arm
+  /* Parent reaches Base directly by inheritance and indirectly through Middle
      and Inner. Its other member keeps it partial throughout Base's install. */
-  init_struct_dependency_typeobject (&objects[PARENT], parent_members, "Parent", "arm", 2, &ids[ARM]);
+  init_struct_dependency_typeobject (&objects[PARENT], parent_members, "Parent", "middle", 2, &ids[MIDDLE]);
   parent_members[1] = parent_members[0];
   parent_members[1].common.member_id = 3;
   parent_members[1].common.member_type_id = ids[MISSING].x;
@@ -1542,18 +1542,18 @@ CU_Test (ddsc_typewrap, validate_partial_after_promotion, .init = typewrap_valid
   for (size_t i = 0; i < NTYPES; i++)
     CU_ASSERT_EQ_FATAL (ddsi_type_ref_id_locked (gv, &types[i], &ids[i]), DDS_RETCODE_OK);
   CU_ASSERT_EQ_FATAL (ddsi_type_add_typeobj (gv, types[PARENT], &objects[PARENT]), DDS_RETCODE_OK);
-  CU_ASSERT_EQ_FATAL (ddsi_type_add_typeobj (gv, types[ARM], &objects[ARM]), DDS_RETCODE_OK);
+  CU_ASSERT_EQ_FATAL (ddsi_type_add_typeobj (gv, types[MIDDLE], &objects[MIDDLE]), DDS_RETCODE_OK);
   CU_ASSERT_EQ_FATAL (ddsi_type_add_typeobj (gv, types[INNER], &objects[INNER]), DDS_RETCODE_OK);
 
-  /* Observe the parent's provisional validation after the longer arm resolves.
+  /* Observe the parent's provisional validation after the longer path resolves.
      Only Parent has three member IDs to check. */
-  fail_after_type_resolved = types[ARM];
+  fail_after_type_resolved = types[MIDDLE];
   const dds_return_t ret = ddsi_type_add_typeobj (gv, types[BASE], &objects[BASE]);
   const bool allocation_failed = fail_after_type_resolved == NULL;
   fail_after_type_resolved = NULL;
   CU_ASSERT_EQ (ret, DDS_RETCODE_OK);
   CU_ASSERT (allocation_failed);
-  CU_ASSERT_EQ (types[ARM]->state, DDSI_TYPE_RESOLVED);
+  CU_ASSERT_EQ (types[MIDDLE]->state, DDSI_TYPE_RESOLVED);
   CU_ASSERT_EQ (types[PARENT]->state, DDSI_TYPE_PARTIAL_RESOLVED);
   CU_ASSERT (types[PARENT]->retry_validation);
 
