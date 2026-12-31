@@ -236,6 +236,74 @@ jobs:
           cmake -B build -DCMAKE_BUILD_TYPE=Release -DENABLE_SSL=off -DWERROR=on ${{ matrix.cmake_args }}
           cmake --build build --parallel 4
 
+  # Wind River allows downloading the SDK to build open source software in CI, but it
+  # must not be redistributed: don't put it in a cache, an artifact or an image. See
+  # https://forums.windriver.com/t/vxworks-software-development-kit-sdk/43/6
+  vxworks:
+    name: B&T ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: 'VxWorks 26.09 (Deb, QEMU x86_64)'
+            sdk: wrsdk-vxworks7-qemu-1.18.0
+            sha256: 1e37baa46df6588470f69fcffbf1a80b2e618ecada19c81dcce99c290d9fb4c8
+            kernel: vxWorks
+            qemu: qemu-system-x86
+            # This one needs more mutexes than a process can have at the same time (about 65000)
+            skip: ^ddsc_domain_torture_explicit$
+          - name: 'VxWorks 26.09 (Deb, QEMU arm64)'
+            sdk: wrsdk-vxworks7-raspberrypi4b-1.10.0
+            sha256: 5ff4c1afc2ab2952a52de300314c0c0aad4db020dc5ea067b5217586230aa03b
+            kernel: uVxWorks
+            qemu: ./qemu-raspi4.deb
+            # These take more than 10 minutes each without KVM
+            skip: ^ddsc_psmx_one_writer
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6.0.2
+      - name: Build IDL compiler
+        run: |
+          cmake -B host -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/host/install" -DENABLE_SSL=off -DBUILD_DDSPERF=off
+          cmake --build host --parallel 4 --target install
+      - name: Download SDK
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o sdk.tar.bz2 https://d13321s3lxgewa.cloudfront.net/${{ matrix.sdk }}.tar.bz2
+          echo "${{ matrix.sha256 }}  sdk.tar.bz2" | sha256sum -c
+          mkdir sdk
+          tar -x -f sdk.tar.bz2 -C sdk --strip-components=1
+          rm sdk.tar.bz2
+          # The SDK requires that sh is bash
+          sudo ln -sf bash /bin/sh
+      - name: Build
+        run: |
+          source "$RUNNER_TEMP/sdk/sdkenv.sh"
+          cmake -B build \
+                -DCMAKE_BUILD_TYPE=Debug \
+                -DCMAKE_TOOLCHAIN_FILE="$WIND_SDK_HOME/vxsdk/sysroot/mk/rtp.toolchain.cmake" \
+                -DCMAKE_PREFIX_PATH="$PWD/host/install" \
+                -DENABLE_SSL=off \
+                -DBUILD_EXAMPLES=on \
+                -DBUILD_TESTING=on \
+                -DWERROR=on
+          cmake --build build --parallel 4 -- --keep-going
+      - name: Download QEMU for the Raspberry Pi 4
+        if: matrix.kernel == 'uVxWorks'
+        run: |
+          # The fixes that VxWorks needs are not in a release of QEMU yet
+          curl -fsSL --retry 3 -o qemu-raspi4.deb https://github.com/razr/qemu-raspi4-deb/releases/download/v11.1.91-raspi4genet4/qemu-raspi4_11.1.91+raspi4genet.5a1683d949_amd64.deb
+          echo "3839b181c7450bc196fd1bca0ee888a3b98622d2f69c35ed92a3c3574dcf0947  qemu-raspi4.deb" | sha256sum -c
+      - name: Run tests in QEMU
+        timeout-minutes: 75
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ${{ matrix.qemu }} dosfstools mtools
+          sudo chmod 666 /dev/kvm
+          ports/vxworks/run-tests.py "$RUNNER_TEMP"/sdk/vxsdk/bsps/*/${{ matrix.kernel }} build '${{ matrix.skip }}'
+
   freertos:
     name: B&T ${{ matrix.name }}
     runs-on: ubuntu-24.04

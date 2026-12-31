@@ -1,6 +1,8 @@
 # VxWorks port
 
-Wind River provides the VxWorks SDK for `QEMU (x86-64)` which includes a ready-to-use VxWorks kernel.
+Wind River provides VxWorks SDKs that include a ready-to-use VxWorks kernel. These were
+tried with the SDKs of VxWorks 26.09 for `QEMU (x86-64)` and `Raspberry Pi 4`. Check that the
+license of the SDK allows your use.
 
 ## Installing the VxWorks SDK
 
@@ -10,9 +12,11 @@ Wind River provides the VxWorks SDK for `QEMU (x86-64)` which includes a ready-t
  * Download the [VxWorks SDK][2] and extract the archive.
 
 ```bash
-$ wget https://d13321s3lxgewa.cloudfront.net/wrsdk-vxworks7-up2-1.10.tar.bz2
-$ tar xvfj wrsdk-vxworks7-up2-1.10.tar.bz2
+$ wget https://d13321s3lxgewa.cloudfront.net/wrsdk-vxworks7-qemu-1.18.0.tar.bz2
+$ tar xvfj wrsdk-vxworks7-qemu-1.18.0.tar.bz2
 ```
+
+> The SDK requires that `/bin/sh` is `bash`, which isn't the case on Debian and Ubuntu.
 
 ## Building `idlc`
 
@@ -34,17 +38,60 @@ $ make install
 
 ```bash
 $ source <path/to/VxWorks/SDK>/sdkenv.sh
-$ export WIND_CC_SYSROOT=$WIND_SDK_CC_SYSROOT
 ```
 
 ```bash
 $ cd cyclonedds
 $ mkdir build.vxworks
 $ cd build.vxworks
-$ cmake .. -DCMAKE_TOOLCHAIN_FILE=$WIND_SDK_CC_SYSROOT/mk/toolchain.cmake \
+$ cmake .. -DCMAKE_TOOLCHAIN_FILE=$WIND_SDK_HOME/vxsdk/sysroot/mk/rtp.toolchain.cmake \
   -DBUILD_EXAMPLES=ON -DCMAKE_PREFIX_PATH=/usr/local
 $ cmake --build .
 ```
+
+## Settings for applications
+
+ * The stack of a thread is only 20 kB by default, which is not enough for the threads of
+   Cyclone DDS. A larger size for all threads of a process can be set with an environment
+   variable. The stack of the main thread is set in the kernel shell.
+```
+-> rtpSpStackSize=0x100000
+-> cmd
+[vxWorks *]# set env "PTHREAD_STACK_SIZE_DEFAULT=0x80000"
+```
+
+ * The resolution of the clock is a tick, by default there are 60 per second. Samples
+   written within the same tick get the same source timestamp. The rate can be changed in the
+   kernel shell, the kernel for the Raspberry Pi 4 supports 200 but not 500.
+```
+-> sysClkRateSet(1000)
+```
+
+ * Not all kernels include the shared libraries of VxWorks. If a program doesn't start because
+   `libc.so.1` is missing, copy the libraries in `vxsdk/sysroot/usr/lib/common` of the SDK to a
+   directory in `LD_LIBRARY_PATH`.
+
+ * A process can have about 65000 mutexes and condition variables at the same time. Each
+   participant needs about 18 of them until it is completely cleaned up, which happens in the
+   background after deleting it.
+
+## Running the tests
+
+`run-tests.py` creates a disk image with the tests, starts VxWorks in `QEMU` and runs the tests
+there. It needs `mkfs.vfat` and `mcopy` (packages `dosfstools` and `mtools`).
+
+ * Build with `-DBUILD_TESTING=ON`.
+ * Run the tests with the kernel in the SDK.
+
+```bash
+$ ports/vxworks/run-tests.py $WIND_SDK_HOME/vxsdk/bsps/*/vxWorks build.vxworks
+```
+
+For the `Raspberry Pi 4` the kernel is `uVxWorks` instead, and a [patched QEMU][4] is needed. The
+tests are much slower there because it can't use KVM. Tests can be skipped by adding a regular
+expression for their names.
+
+[4]: https://github.com/razr/qemu-raspi4-deb
 
 ## Deploying `examples`
 
