@@ -272,6 +272,77 @@ void ddsrt_cond_etime_broadcast (ddsrt_cond_etime_t *cond)
     abort ();
 }
 
+#if defined __VXWORKS__
+
+void ddsrt_rwlock_init (ddsrt_rwlock_t *rwlock)
+{
+  if (pthread_mutex_init (&rwlock->mutex, NULL) != 0)
+    abort ();
+  if (pthread_cond_init (&rwlock->cond, NULL) != 0)
+    abort ();
+  rwlock->state = 0;
+}
+
+void ddsrt_rwlock_destroy (ddsrt_rwlock_t *rwlock)
+{
+  assert (rwlock->state == 0);
+  if (pthread_cond_destroy (&rwlock->cond) != 0)
+    abort ();
+  if (pthread_mutex_destroy (&rwlock->mutex) != 0)
+    abort ();
+}
+
+static bool rwlock_lock (ddsrt_rwlock_t *rwlock, bool write, bool wait)
+{
+  bool locked;
+  if (pthread_mutex_lock (&rwlock->mutex) != 0)
+    abort ();
+  while (!(locked = (write ? rwlock->state == 0 : rwlock->state >= 0)) && wait)
+  {
+    if (pthread_cond_wait (&rwlock->cond, &rwlock->mutex) != 0)
+      abort ();
+  }
+  if (locked)
+    rwlock->state = write ? -1 : rwlock->state + 1;
+  if (pthread_mutex_unlock (&rwlock->mutex) != 0)
+    abort ();
+  return locked;
+}
+
+void ddsrt_rwlock_read (ddsrt_rwlock_t *rwlock)
+{
+  (void) rwlock_lock (rwlock, false, true);
+}
+
+void ddsrt_rwlock_write (ddsrt_rwlock_t *rwlock)
+{
+  (void) rwlock_lock (rwlock, true, true);
+}
+
+bool ddsrt_rwlock_tryread (ddsrt_rwlock_t *rwlock)
+{
+  return rwlock_lock (rwlock, false, false);
+}
+
+bool ddsrt_rwlock_trywrite (ddsrt_rwlock_t *rwlock)
+{
+  return rwlock_lock (rwlock, true, false);
+}
+
+void ddsrt_rwlock_unlock (ddsrt_rwlock_t *rwlock)
+{
+  if (pthread_mutex_lock (&rwlock->mutex) != 0)
+    abort ();
+  assert (rwlock->state != 0);
+  rwlock->state = (rwlock->state < 0) ? 0 : rwlock->state - 1;
+  if (rwlock->state == 0 && pthread_cond_broadcast (&rwlock->cond) != 0)
+    abort ();
+  if (pthread_mutex_unlock (&rwlock->mutex) != 0)
+    abort ();
+}
+
+#else
+
 void ddsrt_rwlock_init (ddsrt_rwlock_t *rwlock)
 {
 #if __SunOS_5_6
@@ -354,6 +425,8 @@ void ddsrt_rwlock_unlock (ddsrt_rwlock_t *rwlock)
   assert (err == 0);
   (void)err;
 }
+
+#endif /* __VXWORKS__ */
 
 void ddsrt_once (ddsrt_once_t *control, ddsrt_once_fn init_fn)
 {

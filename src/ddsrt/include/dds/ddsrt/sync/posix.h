@@ -44,6 +44,12 @@ typedef struct {
 typedef struct {
 #if __SunOS_5_6
   pthread_mutex_t rwlock;
+#elif defined __VXWORKS__
+  /* pthread_rwlock_rdlock sometimes keeps failing with EAGAIN when no thread holds
+     the lock (seen with VxWorks 26.09) */
+  pthread_mutex_t mutex;
+  pthread_cond_t cond;
+  int32_t state; /* number of readers, -1: locked for writing */
 #else
   pthread_rwlock_t rwlock;
 #endif
