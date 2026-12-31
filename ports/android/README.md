@@ -92,6 +92,26 @@ $ chmod 755 ddsperf
 ```
 
 
+## Running the tests
+The tests can be run with CTest on the host. This requires that the source and build
+directory have the same path on the host and in the emulator, so they must be in
+`/data/local/tmp`. A native build of `idlc` is needed as well.
+
+ * Build with the following options in addition to the ones above.
+```
+-DBUILD_TESTING=on
+-DCMAKE_CROSSCOMPILING_EMULATOR=<path/to/cyclonedds>/ports/android/run-on-target.sh
+-DCMAKE_PREFIX_PATH=<path/to/native/cyclonedds/install>
+-DCMAKE_FIND_ROOT_PATH=<path/to/native/cyclonedds/install>
+```
+
+ * Launch the emulator, copy the files to it and run the tests. `adb` must be in the
+   `PATH` and the build directory must be named `build`.
+```
+$ ports/android/run-tests.sh /data/local/tmp/cyclonedds
+```
+
+
 ## Running ddsperf over the loopback interface
  * Ensure the emulator is running.
  * Open a shell on the emulator.
