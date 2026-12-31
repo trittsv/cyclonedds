@@ -105,6 +105,12 @@ directory have the same path on the host and in the emulator, so they must be in
 -DCMAKE_FIND_ROOT_PATH=<path/to/native/cyclonedds/install>
 ```
 
+> An x86_64 emulator with a *Google APIs* image (tried with Android 14) can also
+> run the tests of a build for `arm64-v8a`. `LD_LIBRARY_PATH` has no effect on these, so the
+> path of the libraries must be added at build time with
+> `-DCMAKE_EXE_LINKER_FLAGS=-Wl,-rpath,<path/to/cyclonedds>/build/lib` and the same for
+> `CMAKE_SHARED_LINKER_FLAGS`.
+
  * Launch the emulator, copy the files to it and run the tests. `adb` must be in the
    `PATH` and the build directory must be named `build`.
 ```
