@@ -9,7 +9,6 @@
 #
 # SPDX-License-Identifier: EPL-2.0 OR BSD-3-Clause
 #
-include (CUnit)
 include (GenerateExportHeader)
 
 add_library(ucunit)
@@ -40,7 +39,6 @@ target_sources(test_ucunit PRIVATE tests/test_ucunit.c)
 target_link_libraries(test_ucunit CycloneDDS::ucunit)
 
 add_test(NAME ucunit COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE_DIR:test_ucunit>/test_ucunit)
-set_test_library_paths(ucunit)
 
 if (NOT BUILD_SHARED_LIBS)
   install(
