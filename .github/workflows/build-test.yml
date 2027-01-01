@@ -262,8 +262,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: 'FreeBSD 15.1 + Clang (Deb, x86_64)'
-            release: '15.1'
+          - name: 'FreeBSD 15.2 + Clang (Deb, x86_64)'
+            release: '15.2'
+          - name: 'FreeBSD 14.5 + Clang (Deb, x86_64)'
+            release: '14.5'
     steps:
       - name: Checkout
         uses: actions/checkout@v6.0.2
